@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GameEvent, ParsedRound, PlayerHurtEvent, PlayerBlindEvent, GrenadeDetonateEvent } from '@cs2-analyzer/shared';
+import type { GameEvent, ParsedRound, PlayerHurtEvent, PlayerBlindEvent, GrenadeDetonateEvent } from '@counterstrafe/shared';
 import { Crosshair, Bomb, Timer, Eye, Flame, Wind, Zap, List, ListTree } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

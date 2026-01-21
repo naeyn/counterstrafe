@@ -1,5 +1,5 @@
 {
-  "name": "@cs2-analyzer/parser",
+  "name": "@counterstrafe/parser",
   "version": "1.0.0",
   "type": "module",
   "main": "./dist/index.js",
@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@cs2-analyzer/shared": "workspace:*",
+    "@counterstrafe/shared": "workspace:*",
     "@laihoe/demoparser2": "^0.40.3"
   },
   "devDependencies": {

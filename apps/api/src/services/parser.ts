@@ -9,7 +9,7 @@ import type {
   WinReason,
   GrenadeState,
   GrenadeType,
-} from '@cs2-analyzer/shared';
+} from '@counterstrafe/shared';
 
 // Tick sample rate - parse every N ticks for performance
 const TICK_SAMPLE_RATE = 8;

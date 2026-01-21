@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import type { ParsedDemo, ParsedRound, TickData } from '@cs2-analyzer/shared';
+import type { ParsedDemo, ParsedRound, TickData } from '@counterstrafe/shared';
 
 export interface ReplayState {
   isPlaying: boolean;

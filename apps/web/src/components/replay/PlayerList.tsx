@@ -1,4 +1,4 @@
-import type { TickData, Team } from '@cs2-analyzer/shared';
+import type { TickData, Team } from '@counterstrafe/shared';
 import { cn } from '@/lib/utils';
 import { Skull, Shield, Heart, Eye, Crosshair } from 'lucide-react';
 

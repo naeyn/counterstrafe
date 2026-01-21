@@ -17,7 +17,7 @@ importers:
 
   apps/api:
     dependencies:
-      '@cs2-analyzer/shared':
+      '@counterstrafe/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@fastify/cors':
@@ -57,7 +57,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@cs2-analyzer/shared':
+      '@counterstrafe/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@radix-ui/react-dialog':
@@ -154,7 +154,7 @@ importers:
 
   packages/parser:
     dependencies:
-      '@cs2-analyzer/shared':
+      '@counterstrafe/shared':
         specifier: workspace:*
         version: link:../shared
       '@laihoe/demoparser2':

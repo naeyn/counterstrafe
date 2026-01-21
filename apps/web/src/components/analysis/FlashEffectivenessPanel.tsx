@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { GrenadePosition, UtilityStats, PlayerStats, Team } from '@cs2-analyzer/shared';
+import type { GrenadePosition, UtilityStats, PlayerStats, Team } from '@counterstrafe/shared';
 import { cn } from '@/lib/utils';
 
 interface FlashEffectivenessPanelProps {

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { GrenadePosition, MapConfig } from '@cs2-analyzer/shared';
+import type { GrenadePosition, MapConfig } from '@counterstrafe/shared';
 
 interface GrenadeHeatmapProps {
   positions: GrenadePosition[];

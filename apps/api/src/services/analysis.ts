@@ -19,7 +19,7 @@ import type {
   SiteStats,
   PlayerLoadout,
   PlayerTickState,
-} from '@cs2-analyzer/shared';
+} from '@counterstrafe/shared';
 
 /**
  * Analyze a parsed demo and generate comprehensive statistics

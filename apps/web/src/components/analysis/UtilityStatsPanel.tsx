@@ -1,4 +1,4 @@
-import type { UtilityStats, PlayerStats } from '@cs2-analyzer/shared';
+import type { UtilityStats, PlayerStats } from '@counterstrafe/shared';
 
 interface UtilityStatsPanelProps {
   utilityStats: Record<string, UtilityStats>;

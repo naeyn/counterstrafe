@@ -1,4 +1,4 @@
-import type { ParsedRound, KillEvent } from '@cs2-analyzer/shared';
+import type { ParsedRound, KillEvent } from '@counterstrafe/shared';
 import { Crosshair } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

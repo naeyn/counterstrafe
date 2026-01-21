@@ -1,4 +1,4 @@
-import type { MatchSummary as MatchSummaryType, TeamStats, PlayerStats } from '@cs2-analyzer/shared';
+import type { MatchSummary as MatchSummaryType, TeamStats, PlayerStats } from '@counterstrafe/shared';
 
 interface MatchSummaryProps {
   summary: MatchSummaryType;

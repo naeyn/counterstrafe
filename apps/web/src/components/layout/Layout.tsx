@@ -30,7 +30,7 @@ export function Layout() {
                 <div className="absolute -inset-1 bg-primary/20 rounded-full blur-sm opacity-0 group-hover:opacity-100 transition-opacity" />
               </div>
               <span className="text-lg font-semibold tracking-tight">
-                CS2 Analyzer
+                CounterStrafe
               </span>
             </Link>
 
@@ -62,7 +62,7 @@ export function Layout() {
       <footer className="border-t border-border-subtle py-8 mt-20">
         <div className="container">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
-            <p className="font-medium">CS2 Demo Analyzer</p>
+            <p className="font-medium">CounterStrafe</p>
             <p>Built for the Counter-Strike community</p>
           </div>
         </div>

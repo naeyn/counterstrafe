@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { KillPosition, MapConfig } from '@cs2-analyzer/shared';
+import type { KillPosition, MapConfig } from '@counterstrafe/shared';
 
 interface KillHeatmapProps {
   positions: KillPosition[];

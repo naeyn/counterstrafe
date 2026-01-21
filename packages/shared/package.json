@@ -1,5 +1,5 @@
 {
-  "name": "@cs2-analyzer/shared",
+  "name": "@counterstrafe/shared",
   "version": "1.0.0",
   "type": "module",
   "main": "./dist/index.js",

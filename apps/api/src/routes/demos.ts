@@ -4,7 +4,7 @@ import { db } from '../db/schema.js';
 import { saveDemoFile, saveParsedDemo, loadParsedDemo, deleteDemoFiles } from '../services/storage.js';
 import { parseDemo } from '../services/parser.js';
 import { analyzeDemo } from '../services/analysis.js';
-import type { Demo, ApiResponse, DemoListResponse, UploadResponse, ParsedDemoResponse, DemoAnalysis } from '@cs2-analyzer/shared';
+import type { Demo, ApiResponse, DemoListResponse, UploadResponse, ParsedDemoResponse, DemoAnalysis } from '@counterstrafe/shared';
 
 export async function demoRoutes(app: FastifyInstance) {
   // List all demos

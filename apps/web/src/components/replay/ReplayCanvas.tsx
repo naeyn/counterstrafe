@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState, forwardRef, useImperativeHandle } from 'react';
-import type { TickData, MapConfig, GrenadeState, PlayerTickState } from '@cs2-analyzer/shared';
+import type { TickData, MapConfig, GrenadeState, PlayerTickState } from '@counterstrafe/shared';
 import { worldToCanvas, getMapConfig, getDefaultMapConfig } from '@/lib/maps';
 
 interface ReplayCanvasProps {

@@ -15,7 +15,7 @@ export function LandingPage() {
             {/* Badge */}
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border bg-card/50 backdrop-blur-sm text-sm text-muted-foreground mb-10">
               <Target className="h-3.5 w-3.5 text-primary" />
-              <span className="font-medium">CS2 Demo Analysis Platform</span>
+              <span className="font-medium">CS2 Demo Analysis</span>
             </div>
 
             {/* Headline - Display typography */}

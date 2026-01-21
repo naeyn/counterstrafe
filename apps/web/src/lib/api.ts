@@ -4,7 +4,7 @@ import type {
   DemoListResponse,
   UploadResponse,
   ParsedDemoResponse,
-} from '@cs2-analyzer/shared';
+} from '@counterstrafe/shared';
 
 const API_BASE = '/api';
 

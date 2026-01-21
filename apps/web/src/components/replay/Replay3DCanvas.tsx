@@ -1,7 +1,7 @@
 import { useRef, useMemo, Suspense } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera, Text } from '@react-three/drei';
-import type { TickData, MapConfig, Team } from '@cs2-analyzer/shared';
+import type { TickData, MapConfig, Team } from '@counterstrafe/shared';
 import * as THREE from 'three';
 
 interface Replay3DCanvasProps {

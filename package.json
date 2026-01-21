@@ -1,5 +1,5 @@
 {
-  "name": "cs2-demo-analyzer",
+  "name": "counterstrafe",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -8,8 +8,8 @@
   },
   "scripts": {
     "dev": "pnpm --parallel -r run dev",
-    "dev:api": "pnpm --filter @cs2-analyzer/api dev",
-    "dev:web": "pnpm --filter @cs2-analyzer/web dev",
+    "dev:api": "pnpm --filter @counterstrafe/api dev",
+    "dev:web": "pnpm --filter @counterstrafe/web dev",
     "build": "pnpm -r run build",
     "lint": "pnpm -r run lint",
     "typecheck": "pnpm -r run typecheck"

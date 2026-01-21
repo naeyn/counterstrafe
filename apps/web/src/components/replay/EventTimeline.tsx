@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { GameEvent, ParsedRound, KillEvent, BombEvent } from '@cs2-analyzer/shared';
+import type { GameEvent, ParsedRound, KillEvent, BombEvent } from '@counterstrafe/shared';
 import { Skull, Bomb, Timer, Flame } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

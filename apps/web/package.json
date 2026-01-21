@@ -1,5 +1,5 @@
 {
-  "name": "@cs2-analyzer/web",
+  "name": "@counterstrafe/web",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@cs2-analyzer/shared": "workspace:*",
+    "@counterstrafe/shared": "workspace:*",
     "@radix-ui/react-dialog": "^1.1.0",
     "@radix-ui/react-dropdown-menu": "^2.1.0",
     "@radix-ui/react-progress": "^1.1.0",

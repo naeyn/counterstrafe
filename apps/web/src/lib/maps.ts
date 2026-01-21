@@ -1,4 +1,4 @@
-import type { MapConfig } from '@cs2-analyzer/shared';
+import type { MapConfig } from '@counterstrafe/shared';
 
 // CS2 map configurations for coordinate transformation
 // These values convert in-game coordinates to radar image pixels

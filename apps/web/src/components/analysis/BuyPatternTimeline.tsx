@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { RoundEconomy, BuyType } from '@cs2-analyzer/shared';
+import type { RoundEconomy, BuyType } from '@counterstrafe/shared';
 import { Check, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

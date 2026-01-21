@@ -1,4 +1,4 @@
-import type { SiteStats } from '@cs2-analyzer/shared';
+import type { SiteStats } from '@counterstrafe/shared';
 
 interface SiteStatsPanelProps {
   siteStats: {

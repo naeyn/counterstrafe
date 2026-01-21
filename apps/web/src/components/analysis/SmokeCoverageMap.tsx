@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { GrenadePosition, MapConfig, Team } from '@cs2-analyzer/shared';
+import type { GrenadePosition, MapConfig, Team } from '@counterstrafe/shared';
 import { cn } from '@/lib/utils';
 
 interface SmokeCoverageMapProps {

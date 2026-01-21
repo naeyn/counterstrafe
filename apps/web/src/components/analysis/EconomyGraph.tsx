@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { RoundEconomy, BuyType } from '@cs2-analyzer/shared';
+import type { RoundEconomy, BuyType } from '@counterstrafe/shared';
 
 interface EconomyGraphProps {
   economies: RoundEconomy[];

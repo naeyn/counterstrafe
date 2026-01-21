@@ -1,4 +1,4 @@
-import type { PlayerStats, Team } from '@cs2-analyzer/shared';
+import type { PlayerStats, Team } from '@counterstrafe/shared';
 
 interface PlayerStatsTableProps {
   players: PlayerStats[];

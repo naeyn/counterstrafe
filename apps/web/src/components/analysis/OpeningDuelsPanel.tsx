@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { OpeningDuel, PlayerStats } from '@cs2-analyzer/shared';
+import type { OpeningDuel, PlayerStats } from '@counterstrafe/shared';
 
 interface OpeningDuelsPanelProps {
   openingDuels: OpeningDuel[];

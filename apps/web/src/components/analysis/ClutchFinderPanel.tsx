@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { PlayerStats, Team } from '@cs2-analyzer/shared';
+import type { PlayerStats, Team } from '@counterstrafe/shared';
 import { cn } from '@/lib/utils';
 import { Trophy, Skull, Shield } from 'lucide-react';
 

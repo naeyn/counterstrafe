@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Play, Trash2, RefreshCw, Clock, MapPin, Upload } from 'lucide-react';
-import type { Demo } from '@cs2-analyzer/shared';
+import type { Demo } from '@counterstrafe/shared';
 import { cn, formatDuration, formatDate, getMapDisplayName } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';

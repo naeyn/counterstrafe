@@ -1,4 +1,4 @@
-# CS2 Demo Analyzer
+# CounterStrafe
 
 A web application for uploading, parsing, and analyzing Counter-Strike 2 demo files with a beautiful 2D replay viewer.
 
@@ -38,7 +38,7 @@ A web application for uploading, parsing, and analyzing Counter-Strike 2 demo fi
 
 2. **Build the shared packages**:
    ```bash
-   pnpm --filter @cs2-analyzer/shared build
+   pnpm --filter @counterstrafe/shared build
    ```
 
 3. **Start the development servers**:
@@ -55,7 +55,7 @@ A web application for uploading, parsing, and analyzing Counter-Strike 2 demo fi
 ## Project Structure
 
 ```
-cs2-demo-analyzer/
+counterstrafe/
 ├── apps/
 │   ├── web/                 # React frontend
 │   │   ├── src/
@@ -89,6 +89,9 @@ To enable the 2D map display, you need to add radar images for each map:
 1. Place PNG radar images in `apps/web/public/maps/`
 2. Name them according to the map name (e.g., `de_dust2_radar.png`, `de_mirage_radar.png`)
 3. Radar images can be extracted from CS2 game files or found online
+
+For the full accuracy workflow (official overview config, sizing, validation),
+see `docs/map-background-workflow.md`.
 
 Supported maps (with preconfigured coordinate transforms):
 - de_dust2

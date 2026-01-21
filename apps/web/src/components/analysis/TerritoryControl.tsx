@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { MapConfig, Team } from '@cs2-analyzer/shared';
+import type { MapConfig, Team } from '@counterstrafe/shared';
 import { cn } from '@/lib/utils';
 
 interface PlayerPosition {

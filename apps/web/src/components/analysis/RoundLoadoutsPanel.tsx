@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import type { RoundEconomy, PlayerLoadout, Team } from '@cs2-analyzer/shared';
+import type { RoundEconomy, PlayerLoadout, Team } from '@counterstrafe/shared';
 import { ChevronLeft, ChevronRight, Shield, Target } from 'lucide-react';
 
 interface RoundLoadoutsPanelProps {

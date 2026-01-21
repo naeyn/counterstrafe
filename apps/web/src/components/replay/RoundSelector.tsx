@@ -1,4 +1,4 @@
-import type { ParsedRound } from '@cs2-analyzer/shared';
+import type { ParsedRound } from '@counterstrafe/shared';
 import { cn } from '@/lib/utils';
 import { FirstBloodBadge } from './FirstBloodBadge';
 

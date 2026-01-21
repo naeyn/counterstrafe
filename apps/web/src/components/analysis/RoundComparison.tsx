@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { RoundEconomy, KillPosition, Team, MapConfig } from '@cs2-analyzer/shared';
+import type { RoundEconomy, KillPosition, Team, MapConfig } from '@counterstrafe/shared';
 import { cn } from '@/lib/utils';
 import { ArrowRight, Check, X, Bomb, Shield } from 'lucide-react';
 
