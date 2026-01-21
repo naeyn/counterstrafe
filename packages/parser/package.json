@@ -1,0 +1,25 @@
+{
+  "name": "@cs2-analyzer/parser",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cs2-analyzer/shared": "workspace:*",
+    "@laihoe/demoparser2": "^0.40.3"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}
