@@ -4,7 +4,20 @@ import { db } from '../db/schema.js';
 import { saveDemoFile, saveParsedDemo, loadParsedDemo, deleteDemoFiles } from '../services/storage.js';
 import { parseDemo } from '../services/parser.js';
 import { analyzeDemo } from '../services/analysis.js';
-import type { Demo, ApiResponse, DemoListResponse, UploadResponse, ParsedDemoResponse, DemoAnalysis } from '@counterstrafe/shared';
+import { detectPatterns } from '../services/patterns.js';
+import { analyzeRoles } from '../services/roles.js';
+import { analyzeMidRoundDecisions } from '../services/decisions.js';
+import type {
+  Demo,
+  ApiResponse,
+  DemoListResponse,
+  UploadResponse,
+  ParsedDemoResponse,
+  DemoAnalysis,
+  PatternLibrary,
+  RoleAnalysis,
+  MidRoundAnalysis,
+} from '@counterstrafe/shared';
 
 export async function demoRoutes(app: FastifyInstance) {
   // List all demos
@@ -282,6 +295,147 @@ export async function demoRoutes(app: FastifyInstance) {
       return reply.status(500).send({
         success: false,
         error: error instanceof Error ? error.message : 'Failed to analyze demo',
+      });
+    }
+  });
+
+  // Get tactical pattern analysis
+  app.get<{
+    Params: { id: string };
+    Reply: ApiResponse<PatternLibrary>;
+  }>('/demos/:id/patterns', async (request, reply) => {
+    try {
+      const { id } = request.params;
+
+      const demo = db.prepare(`
+        SELECT
+          id,
+          status,
+          parsed_path as parsedPath
+        FROM demos
+        WHERE id = ?
+      `).get(id) as { id: string; status: string; parsedPath: string | null } | undefined;
+
+      if (!demo) {
+        return reply.status(404).send({
+          success: false,
+          error: 'Demo not found',
+        });
+      }
+
+      if (demo.status !== 'ready' || !demo.parsedPath) {
+        return reply.status(400).send({
+          success: false,
+          error: 'Demo not yet parsed',
+        });
+      }
+
+      const parsed = await loadParsedDemo(demo.parsedPath);
+      const patterns = detectPatterns(parsed, id);
+
+      return {
+        success: true,
+        data: patterns,
+      };
+    } catch (error) {
+      console.error('Pattern analysis error:', error);
+      return reply.status(500).send({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to analyze patterns',
+      });
+    }
+  });
+
+  // Get role and spacing analysis
+  app.get<{
+    Params: { id: string };
+    Reply: ApiResponse<RoleAnalysis>;
+  }>('/demos/:id/roles', async (request, reply) => {
+    try {
+      const { id } = request.params;
+
+      const demo = db.prepare(`
+        SELECT
+          id,
+          status,
+          parsed_path as parsedPath
+        FROM demos
+        WHERE id = ?
+      `).get(id) as { id: string; status: string; parsedPath: string | null } | undefined;
+
+      if (!demo) {
+        return reply.status(404).send({
+          success: false,
+          error: 'Demo not found',
+        });
+      }
+
+      if (demo.status !== 'ready' || !demo.parsedPath) {
+        return reply.status(400).send({
+          success: false,
+          error: 'Demo not yet parsed',
+        });
+      }
+
+      const parsed = await loadParsedDemo(demo.parsedPath);
+      const roles = analyzeRoles(parsed, id);
+
+      return {
+        success: true,
+        data: roles,
+      };
+    } catch (error) {
+      console.error('Role analysis error:', error);
+      return reply.status(500).send({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to analyze roles',
+      });
+    }
+  });
+
+  // Get mid-round decision analysis
+  app.get<{
+    Params: { id: string };
+    Reply: ApiResponse<MidRoundAnalysis>;
+  }>('/demos/:id/decisions', async (request, reply) => {
+    try {
+      const { id } = request.params;
+
+      const demo = db.prepare(`
+        SELECT
+          id,
+          status,
+          parsed_path as parsedPath
+        FROM demos
+        WHERE id = ?
+      `).get(id) as { id: string; status: string; parsedPath: string | null } | undefined;
+
+      if (!demo) {
+        return reply.status(404).send({
+          success: false,
+          error: 'Demo not found',
+        });
+      }
+
+      if (demo.status !== 'ready' || !demo.parsedPath) {
+        return reply.status(400).send({
+          success: false,
+          error: 'Demo not yet parsed',
+        });
+      }
+
+      const parsed = await loadParsedDemo(demo.parsedPath);
+      const decisions = analyzeMidRoundDecisions(parsed, id);
+
+      return {
+        success: true,
+        data: decisions,
+      };
+    } catch (error) {
+      console.error('Decision analysis error:', error);
+      return reply.status(500).send({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to analyze decisions',
       });
     }
   });

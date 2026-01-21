@@ -33,6 +33,12 @@ import {
   RoundComparison,
   RoundLoadoutsPanel,
 } from '@/components/analysis';
+import { PatternLibraryPanel } from '@/components/analysis/PatternLibraryPanel';
+import { RoleDiagnosticsPanel } from '@/components/analysis/RoleDiagnosticsPanel';
+import { DecisionReviewPanel } from '@/components/analysis/DecisionReviewPanel';
+import { usePatterns } from '@/hooks/usePatterns';
+import { useRoles } from '@/hooks/useRoles';
+import { useDecisions } from '@/hooks/useDecisions';
 
 type ViewTab = 'replay' | 'analysis';
 
@@ -278,6 +284,7 @@ export function DemoPage() {
         ) : (
           /* Analysis Tab Content */
           <AnalysisView
+            demoId={id}
             analysis={analysis}
             isLoading={analysisLoading}
             mapName={parsed.metadata.mapName}
@@ -292,6 +299,7 @@ export function DemoPage() {
 }
 
 interface AnalysisViewProps {
+  demoId: string | undefined;
   analysis: ReturnType<typeof useAnalysis>['data'];
   isLoading: boolean;
   mapName: string;
@@ -300,8 +308,13 @@ interface AnalysisViewProps {
   parsedRounds?: { roundNumber: number; winner: 'CT' | 'T'; winReason: string }[];
 }
 
-function AnalysisView({ analysis, isLoading, mapName, ctTeamName, tTeamName, parsedRounds }: AnalysisViewProps) {
+function AnalysisView({ demoId, analysis, isLoading, mapName, ctTeamName, tTeamName, parsedRounds }: AnalysisViewProps) {
   const mapConfig = getMapConfig(mapName);
+
+  // Tactical analysis hooks
+  const { data: patterns, isLoading: patternsLoading } = usePatterns(demoId);
+  const { data: roles, isLoading: rolesLoading } = useRoles(demoId);
+  const { data: decisions, isLoading: decisionsLoading } = useDecisions(demoId);
 
   // Compute round data for comparison
   const roundsData = useMemo(() => {
@@ -432,6 +445,58 @@ function AnalysisView({ analysis, isLoading, mapName, ctTeamName, tTeamName, par
       {/* Site Stats */}
       <div className="card-premium p-6">
         <SiteStatsPanel siteStats={analysis.siteStats} />
+      </div>
+
+      {/* Tactical Analysis Section */}
+      <div className="space-y-6">
+        <h2 className="text-lg font-semibold text-foreground border-b border-border pb-2">
+          Tactical Analysis
+        </h2>
+
+        {/* Tactical Patterns */}
+        <div className="card-premium p-6">
+          {patternsLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="text-sm text-muted-foreground">Loading patterns...</div>
+            </div>
+          ) : patterns ? (
+            <PatternLibraryPanel patterns={patterns} />
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              Pattern analysis not available
+            </div>
+          )}
+        </div>
+
+        {/* Role & Spacing Diagnostics */}
+        <div className="card-premium p-6">
+          {rolesLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="text-sm text-muted-foreground">Loading role analysis...</div>
+            </div>
+          ) : roles ? (
+            <RoleDiagnosticsPanel roles={roles} />
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              Role analysis not available
+            </div>
+          )}
+        </div>
+
+        {/* Mid-Round Decision Review */}
+        <div className="card-premium p-6">
+          {decisionsLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="text-sm text-muted-foreground">Loading decision analysis...</div>
+            </div>
+          ) : decisions ? (
+            <DecisionReviewPanel decisions={decisions} />
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              Decision analysis not available
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Heatmaps Row */}

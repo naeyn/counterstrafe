@@ -1,3 +1,15 @@
+// Re-export zone types
+export * from './zones.js';
+
+// Re-export pattern types
+export * from './patterns.js';
+
+// Re-export role types
+export * from './roles.js';
+
+// Re-export decision types
+export * from './decisions.js';
+
 // Demo types
 export interface Demo {
   id: string;

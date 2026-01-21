@@ -7,19 +7,19 @@ export const mapConfigs: Record<string, MapConfig> = {
   de_dust2: {
     name: 'de_dust2',
     displayName: 'Dust II',
-    radarImage: '/maps/de_dust2_radar.png',
+    radarImage: '/maps/de_dust2_radar_psd.png',
     pos_x: -2476,
     pos_y: 3239,
     scale: 4.4,
     sites: {
-      A: { x: 1312, y: 2432 },
-      B: { x: -1388, y: 2496 },
+      A: { x: 1128, y: 2518 },
+      B: { x: -1530, y: 2698 },
     },
   },
   de_mirage: {
     name: 'de_mirage',
     displayName: 'Mirage',
-    radarImage: '/maps/de_mirage_radar.png',
+    radarImage: '/maps/de_mirage_radar_psd.png',
     pos_x: -3230,
     pos_y: 1713,
     scale: 5.0,
@@ -31,7 +31,7 @@ export const mapConfigs: Record<string, MapConfig> = {
   de_inferno: {
     name: 'de_inferno',
     displayName: 'Inferno',
-    radarImage: '/maps/de_inferno_radar.png',
+    radarImage: '/maps/de_inferno_radar_psd.png',
     pos_x: -2087,
     pos_y: 3870,
     scale: 4.9,
@@ -43,7 +43,7 @@ export const mapConfigs: Record<string, MapConfig> = {
   de_nuke: {
     name: 'de_nuke',
     displayName: 'Nuke',
-    radarImage: '/maps/de_nuke_radar.png',
+    radarImage: '/maps/de_nuke_radar_psd.png',
     pos_x: -3453,
     pos_y: 2887,
     scale: 7.0,
@@ -55,7 +55,7 @@ export const mapConfigs: Record<string, MapConfig> = {
   de_overpass: {
     name: 'de_overpass',
     displayName: 'Overpass',
-    radarImage: '/maps/de_overpass_radar.png',
+    radarImage: '/maps/de_overpass_radar_psd.png',
     pos_x: -4831,
     pos_y: 1781,
     scale: 5.2,
@@ -67,7 +67,7 @@ export const mapConfigs: Record<string, MapConfig> = {
   de_ancient: {
     name: 'de_ancient',
     displayName: 'Ancient',
-    radarImage: '/maps/de_ancient_radar.png',
+    radarImage: '/maps/de_ancient_radar_psd.png',
     pos_x: -2953,
     pos_y: 2164,
     scale: 5.0,
@@ -79,7 +79,7 @@ export const mapConfigs: Record<string, MapConfig> = {
   de_anubis: {
     name: 'de_anubis',
     displayName: 'Anubis',
-    radarImage: '/maps/de_anubis_radar.png',
+    radarImage: '/maps/de_anubis_radar_psd.png',
     pos_x: -2796,
     pos_y: 3328,
     scale: 5.22,
@@ -91,7 +91,7 @@ export const mapConfigs: Record<string, MapConfig> = {
   de_vertigo: {
     name: 'de_vertigo',
     displayName: 'Vertigo',
-    radarImage: '/maps/de_vertigo_radar.png',
+    radarImage: '/maps/de_vertigo_radar_psd.png',
     pos_x: -3168,
     pos_y: 1762,
     scale: 4.0,
