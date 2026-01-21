@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Upload, Play, Users, Zap, Target, BarChart3, ArrowRight, ArrowUpRight } from 'lucide-react';
+import { Upload, Play, Users, Zap, Target, BarChart3, ArrowRight, ArrowUpRight, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export function LandingPage() {
@@ -148,7 +148,7 @@ function FeatureCard({
   title,
   description,
 }: {
-  icon: React.ElementType;
+  icon: LucideIcon;
   title: string;
   description: string;
 }) {

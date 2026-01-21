@@ -2,6 +2,7 @@ import type { MapConfig } from '@cs2-analyzer/shared';
 
 // CS2 map configurations for coordinate transformation
 // These values convert in-game coordinates to radar image pixels
+// Site coordinates are approximate center points for bomb sites
 export const mapConfigs: Record<string, MapConfig> = {
   de_dust2: {
     name: 'de_dust2',
@@ -10,6 +11,10 @@ export const mapConfigs: Record<string, MapConfig> = {
     pos_x: -2476,
     pos_y: 3239,
     scale: 4.4,
+    sites: {
+      A: { x: 1312, y: 2432 },
+      B: { x: -1388, y: 2496 },
+    },
   },
   de_mirage: {
     name: 'de_mirage',
@@ -18,6 +23,10 @@ export const mapConfigs: Record<string, MapConfig> = {
     pos_x: -3230,
     pos_y: 1713,
     scale: 5.0,
+    sites: {
+      A: { x: -286, y: -98 },
+      B: { x: -2170, y: -485 },
+    },
   },
   de_inferno: {
     name: 'de_inferno',
@@ -26,6 +35,10 @@ export const mapConfigs: Record<string, MapConfig> = {
     pos_x: -2087,
     pos_y: 3870,
     scale: 4.9,
+    sites: {
+      A: { x: 2030, y: 470 },
+      B: { x: 165, y: 2880 },
+    },
   },
   de_nuke: {
     name: 'de_nuke',
@@ -34,6 +47,10 @@ export const mapConfigs: Record<string, MapConfig> = {
     pos_x: -3453,
     pos_y: 2887,
     scale: 7.0,
+    sites: {
+      A: { x: 640, y: -660 },
+      B: { x: 520, y: -730 },
+    },
   },
   de_overpass: {
     name: 'de_overpass',
@@ -42,6 +59,10 @@ export const mapConfigs: Record<string, MapConfig> = {
     pos_x: -4831,
     pos_y: 1781,
     scale: 5.2,
+    sites: {
+      A: { x: -1596, y: -550 },
+      B: { x: -2150, y: 380 },
+    },
   },
   de_ancient: {
     name: 'de_ancient',
@@ -50,6 +71,10 @@ export const mapConfigs: Record<string, MapConfig> = {
     pos_x: -2953,
     pos_y: 2164,
     scale: 5.0,
+    sites: {
+      A: { x: -518, y: -528 },
+      B: { x: 576, y: -988 },
+    },
   },
   de_anubis: {
     name: 'de_anubis',
@@ -58,6 +83,10 @@ export const mapConfigs: Record<string, MapConfig> = {
     pos_x: -2796,
     pos_y: 3328,
     scale: 5.22,
+    sites: {
+      A: { x: -315, y: 940 },
+      B: { x: -570, y: 2140 },
+    },
   },
   de_vertigo: {
     name: 'de_vertigo',
@@ -66,6 +95,10 @@ export const mapConfigs: Record<string, MapConfig> = {
     pos_x: -3168,
     pos_y: 1762,
     scale: 4.0,
+    sites: {
+      A: { x: -1050, y: 340 },
+      B: { x: -2230, y: -190 },
+    },
   },
 };
 

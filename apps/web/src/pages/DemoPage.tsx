@@ -1,7 +1,7 @@
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Eye, EyeOff, Maximize2, BarChart3, Play } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { getParsedDemo } from '@/lib/api';
 import { useReplayState } from '@/hooks/useReplayState';
 import { useAnalysis } from '@/hooks/useAnalysis';
@@ -9,12 +9,30 @@ import { getMapDisplayName } from '@/lib/utils';
 import { getMapConfig } from '@/lib/maps';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ReplayCanvas } from '@/components/replay/ReplayCanvas';
+import { ReplayCanvas, type ReplayCanvasHandle } from '@/components/replay/ReplayCanvas';
+import { ExportControls } from '@/components/replay/ExportControls';
 import { ReplayControls } from '@/components/replay/ReplayControls';
 import { RoundSelector } from '@/components/replay/RoundSelector';
 import { PlayerList } from '@/components/replay/PlayerList';
 import { EventFeed } from '@/components/replay/EventFeed';
-import { PlayerStatsTable, EconomyGraph, KillHeatmap, MatchSummary } from '@/components/analysis';
+import { EventTimeline } from '@/components/replay/EventTimeline';
+import {
+  PlayerStatsTable,
+  EconomyGraph,
+  KillHeatmap,
+  MatchSummary,
+  UtilityStatsPanel,
+  OpeningDuelsPanel,
+  SiteStatsPanel,
+  GrenadeHeatmap,
+  BuyPatternTimeline,
+  FlashEffectivenessPanel,
+  SmokeCoverageMap,
+  KillBasedTerritoryControl,
+  ClutchFinderPanel,
+  RoundComparison,
+  RoundLoadoutsPanel,
+} from '@/components/analysis';
 
 type ViewTab = 'replay' | 'analysis';
 
@@ -22,7 +40,9 @@ export function DemoPage() {
   const { id } = useParams<{ id: string }>();
   const [showNames, setShowNames] = useState(true);
   const [showHealth, setShowHealth] = useState(true);
+  const [smoothingEnabled, setSmoothingEnabled] = useState(true);
   const [activeTab, setActiveTab] = useState<ViewTab>('replay');
+  const canvasRef = useRef<ReplayCanvasHandle>(null);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['demo', id, 'parsed'],
@@ -139,6 +159,14 @@ export function DemoPage() {
                     {showHealth ? <Eye className="h-4 w-4 mr-2" /> : <EyeOff className="h-4 w-4 mr-2" />}
                     Health
                   </Button>
+                  <Button
+                    variant={smoothingEnabled ? 'secondary' : 'ghost'}
+                    size="sm"
+                    onClick={() => setSmoothingEnabled(!smoothingEnabled)}
+                    className="h-9"
+                  >
+                    Smooth
+                  </Button>
                 </div>
               )}
             </div>
@@ -155,27 +183,48 @@ export function DemoPage() {
               rounds={parsed.rounds}
               currentRound={replay.state.currentRound}
               onRoundChange={replay.setRound}
+              onSeekToTick={replay.setTickIndex}
             />
 
             {/* Player/Canvas/Events Grid */}
             <div className="mt-8 grid grid-cols-1 xl:grid-cols-[300px,1fr,300px] gap-6">
               {/* Left Sidebar - Players */}
               <div className="hidden xl:block space-y-4">
-                <PlayerList tickData={replay.currentTick} side="left" />
+                <PlayerList
+                  tickData={replay.currentTick}
+                  side="left"
+                  followedPlayer={replay.state.followedPlayer}
+                  onPlayerClick={replay.toggleFollowPlayer}
+                />
               </div>
 
               {/* Center - Canvas + Controls */}
               <div className="space-y-6">
                 <div className="relative aspect-square max-w-[700px] mx-auto w-full rounded-2xl overflow-hidden border border-border bg-card shadow-xl shadow-black/20">
                   <ReplayCanvas
+                    ref={canvasRef}
                     mapName={parsed.metadata.mapName}
                     tickData={replay.currentTick}
+                    nextTickData={replay.nextTick}
+                    isPlaying={replay.state.isPlaying}
+                    playbackSpeed={replay.state.playbackSpeed}
+                    smoothingEnabled={smoothingEnabled}
                     width={700}
                     height={700}
                     showNames={showNames}
                     showHealth={showHealth}
+                    followedPlayer={replay.state.followedPlayer}
+                    zoomLevel={replay.state.zoomLevel}
                   />
                 </div>
+
+                {/* Event Timeline */}
+                <EventTimeline
+                  round={replay.currentRoundData}
+                  currentTickIndex={replay.state.currentTickIndex}
+                  totalTicks={replay.totalTicks}
+                  onSeek={replay.setTickIndex}
+                />
 
                 <ReplayControls
                   isPlaying={replay.state.isPlaying}
@@ -194,6 +243,14 @@ export function DemoPage() {
                   onSeekToStart={replay.seekToStart}
                   onSeekToEnd={replay.seekToEnd}
                 />
+
+                {/* Export Controls */}
+                <ExportControls
+                  canvasRef={{ current: canvasRef.current?.getCanvas() ?? null }}
+                  demoFilename={demo.filename.replace('.dem', '')}
+                  currentRound={replay.state.currentRound}
+                  className="justify-center"
+                />
               </div>
 
               {/* Right Sidebar - Events */}
@@ -207,7 +264,11 @@ export function DemoPage() {
 
             {/* Mobile: Players and Events below canvas */}
             <div className="xl:hidden mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <PlayerList tickData={replay.currentTick} />
+              <PlayerList
+                tickData={replay.currentTick}
+                followedPlayer={replay.state.followedPlayer}
+                onPlayerClick={replay.toggleFollowPlayer}
+              />
               <EventFeed
                 round={replay.currentRoundData}
                 currentTick={replay.currentTick?.tick ?? 0}
@@ -220,6 +281,9 @@ export function DemoPage() {
             analysis={analysis}
             isLoading={analysisLoading}
             mapName={parsed.metadata.mapName}
+            ctTeamName={parsed.metadata.ctTeamName}
+            tTeamName={parsed.metadata.tTeamName}
+            parsedRounds={parsed.rounds}
           />
         )}
       </div>
@@ -231,10 +295,30 @@ interface AnalysisViewProps {
   analysis: ReturnType<typeof useAnalysis>['data'];
   isLoading: boolean;
   mapName: string;
+  ctTeamName?: string;
+  tTeamName?: string;
+  parsedRounds?: { roundNumber: number; winner: 'CT' | 'T'; winReason: string }[];
 }
 
-function AnalysisView({ analysis, isLoading, mapName }: AnalysisViewProps) {
+function AnalysisView({ analysis, isLoading, mapName, ctTeamName, tTeamName, parsedRounds }: AnalysisViewProps) {
   const mapConfig = getMapConfig(mapName);
+
+  // Compute round data for comparison
+  const roundsData = useMemo(() => {
+    if (!analysis) return [];
+
+    return analysis.roundEconomies.map((economy) => {
+      // Get winner from parsed rounds data
+      const parsedRound = parsedRounds?.find((r) => r.roundNumber === economy.roundNumber);
+
+      return {
+        roundNumber: economy.roundNumber,
+        economy,
+        kills: analysis.killPositions.filter((k) => k.round === economy.roundNumber),
+        winner: parsedRound?.winner,
+      };
+    });
+  }, [analysis, parsedRounds]);
 
   if (isLoading) {
     return (
@@ -265,6 +349,8 @@ function AnalysisView({ analysis, isLoading, mapName }: AnalysisViewProps) {
         summary={analysis.matchSummary}
         teamStats={analysis.teamStats}
         players={analysis.playerStats}
+        ctTeamName={ctTeamName}
+        tTeamName={tTeamName}
       />
 
       {/* Player Stats */}
@@ -273,7 +359,8 @@ function AnalysisView({ analysis, isLoading, mapName }: AnalysisViewProps) {
         <div className="card-premium p-6">
           <h3 className="text-sm font-semibold text-ct mb-4 flex items-center gap-2">
             <span className="w-2.5 h-2.5 bg-ct rounded-full" />
-            CT Side (Started)
+            {ctTeamName || 'Team 1'}
+            <span className="text-xs text-muted-foreground font-normal">(CT start)</span>
           </h3>
           <PlayerStatsTable players={analysis.playerStats} team="CT" />
         </div>
@@ -282,7 +369,8 @@ function AnalysisView({ analysis, isLoading, mapName }: AnalysisViewProps) {
         <div className="card-premium p-6">
           <h3 className="text-sm font-semibold text-t mb-4 flex items-center gap-2">
             <span className="w-2.5 h-2.5 bg-t rounded-full" />
-            T Side (Started)
+            {tTeamName || 'Team 2'}
+            <span className="text-xs text-muted-foreground font-normal">(T start)</span>
           </h3>
           <PlayerStatsTable players={analysis.playerStats} team="T" />
         </div>
@@ -293,15 +381,108 @@ function AnalysisView({ analysis, isLoading, mapName }: AnalysisViewProps) {
         <EconomyGraph economies={analysis.roundEconomies} />
       </div>
 
-      {/* Kill Heatmap */}
-      {mapConfig && (
+      {/* Buy Pattern Timeline */}
+      <div className="card-premium p-6">
+        <BuyPatternTimeline economies={analysis.roundEconomies} />
+      </div>
+
+      {/* Round Loadouts */}
+      <div className="card-premium p-6">
+        <RoundLoadoutsPanel
+          economies={analysis.roundEconomies}
+          ctTeamName={ctTeamName}
+          tTeamName={tTeamName}
+        />
+      </div>
+
+      {/* Utility & Flash Effectiveness Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Utility Stats */}
         <div className="card-premium p-6">
-          <KillHeatmap
-            positions={analysis.killPositions}
-            mapConfig={mapConfig}
-            width={700}
-            height={700}
+          <UtilityStatsPanel
+            utilityStats={analysis.utilityStats}
+            players={analysis.playerStats}
           />
+        </div>
+
+        {/* Flash Effectiveness */}
+        <div className="card-premium p-6">
+          <FlashEffectivenessPanel
+            grenadePositions={analysis.grenadePositions}
+            utilityStats={analysis.utilityStats}
+            players={analysis.playerStats}
+          />
+        </div>
+      </div>
+
+      {/* Opening Duels & Clutch Performance Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="card-premium p-6">
+          <OpeningDuelsPanel
+            openingDuels={analysis.openingDuels}
+            players={analysis.playerStats}
+          />
+        </div>
+
+        <div className="card-premium p-6">
+          <ClutchFinderPanel players={analysis.playerStats} />
+        </div>
+      </div>
+
+      {/* Site Stats */}
+      <div className="card-premium p-6">
+        <SiteStatsPanel siteStats={analysis.siteStats} />
+      </div>
+
+      {/* Heatmaps Row */}
+      {mapConfig && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Kill Heatmap */}
+          <div className="card-premium p-6">
+            <KillHeatmap
+              positions={analysis.killPositions}
+              mapConfig={mapConfig}
+              width={500}
+              height={500}
+            />
+          </div>
+
+          {/* Smoke Coverage Map */}
+          <div className="card-premium p-6">
+            <SmokeCoverageMap
+              positions={analysis.grenadePositions}
+              mapConfig={mapConfig}
+              width={500}
+              height={500}
+            />
+          </div>
+
+          {/* Grenade Heatmap */}
+          <div className="card-premium p-6">
+            <GrenadeHeatmap
+              positions={analysis.grenadePositions}
+              mapConfig={mapConfig}
+              width={500}
+              height={500}
+            />
+          </div>
+
+          {/* Combat Zones (Territory Control) */}
+          <div className="card-premium p-6">
+            <KillBasedTerritoryControl
+              killPositions={analysis.killPositions}
+              mapConfig={mapConfig}
+              width={500}
+              height={500}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Round Comparison */}
+      {roundsData.length > 0 && mapConfig && (
+        <div className="card-premium p-6">
+          <RoundComparison rounds={roundsData} mapConfig={mapConfig} />
         </div>
       )}
     </div>

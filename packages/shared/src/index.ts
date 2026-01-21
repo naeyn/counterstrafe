@@ -66,6 +66,9 @@ export interface DemoMetadata {
   tickRate: number;
   serverName: string;
   date: string;
+  // Team names (clan tags) - optional as not all demos have this info
+  ctTeamName?: string;
+  tTeamName?: string;
 }
 
 export interface DemoHeader {
@@ -114,6 +117,8 @@ export interface PlayerTickState {
   money: number;
   hasDefuser: boolean;
   hasBomb: boolean;
+  hasHelmet: boolean;
+  inventory?: string[]; // All weapons in inventory
 }
 
 export interface Vector3 {
@@ -162,7 +167,9 @@ export type GameEventType =
   | 'round_start'
   | 'round_end'
   | 'grenade_thrown'
-  | 'player_hurt';
+  | 'grenade_detonate'
+  | 'player_hurt'
+  | 'player_blind';
 
 export interface KillEvent {
   type: 'kill';
@@ -190,14 +197,33 @@ export interface BombEvent {
 export interface PlayerHurtEvent {
   type: 'player_hurt';
   attacker: string;
+  attackerName: string;
   victim: string;
+  victimName: string;
   damage: number;
   damageArmor: number;
   weapon: string;
   hitgroup: number;
 }
 
-export type GameEventData = KillEvent | BombEvent | PlayerHurtEvent | {
+export interface PlayerBlindEvent {
+  type: 'player_blind';
+  attacker: string;
+  attackerName: string;
+  victim: string;
+  victimName: string;
+  blindDuration: number; // seconds
+}
+
+export interface GrenadeDetonateEvent {
+  type: 'grenade_detonate';
+  grenadeType: 'smoke' | 'flashbang' | 'hegrenade' | 'molotov' | 'incendiary';
+  thrower: string;
+  throwerName: string;
+  position: Vector3;
+}
+
+export type GameEventData = KillEvent | BombEvent | PlayerHurtEvent | PlayerBlindEvent | GrenadeDetonateEvent | {
   type: 'round_start' | 'round_end' | 'grenade_thrown';
   [key: string]: unknown;
 };
@@ -212,6 +238,200 @@ export interface MapConfig {
   scale: number;  // units per pixel
   rotate?: number;
   zoom?: number;
+  sites?: {
+    A: Vector2;
+    B: Vector2;
+  };
+}
+
+// ==================== ANALYSIS TYPES ====================
+
+// Player match statistics
+export interface PlayerStats {
+  steamId: string;
+  name: string;
+  team: Team;
+  startTeam: Team;
+  // Basic stats
+  kills: number;
+  deaths: number;
+  assists: number;
+  // Combat stats
+  headshots: number;
+  headshotPercentage: number;
+  damageDealt: number;
+  adr: number; // Average Damage per Round
+  // Advanced stats
+  kast: number; // Kill/Assist/Survived/Traded percentage
+  entryKills: number;
+  entryDeaths: number;
+  clutchesWon: number;
+  clutchesLost: number;
+  // Utility stats
+  flashAssists: number;
+  enemiesFlashed: number;
+  teammatesFlashed: number;
+  utilityDamage: number;
+  // Multi-kills
+  multiKills: {
+    '2k': number;
+    '3k': number;
+    '4k': number;
+    '5k': number;
+  };
+  // Special kills
+  wallbangKills: number;
+  smokeKills: number;
+  blindKills: number;
+  noScopeKills: number;
+  // Economy
+  totalEquipmentValue: number;
+  avgEquipmentValue: number;
+}
+
+// Round economy data
+export interface RoundEconomy {
+  roundNumber: number;
+  ctTeamValue: number;
+  tTeamValue: number;
+  ctBuyType: BuyType;
+  tBuyType: BuyType;
+  ctLossBonus: number;
+  tLossBonus: number;
+  players: PlayerRoundEconomy[];
+}
+
+export interface PlayerRoundEconomy {
+  steamId: string;
+  name: string;
+  team: Team;
+  equipmentValue: number;
+  cashSpent: number;
+  cashRemaining: number;
+  loadout?: PlayerLoadout;
+}
+
+export interface PlayerLoadout {
+  primary?: string; // Rifle, SMG, shotgun, etc.
+  secondary?: string; // Pistol
+  melee: string; // Knife
+  grenades: string[]; // Smoke, flash, HE, molotov, decoy
+  armor: 'none' | 'kevlar' | 'kevlar+helmet';
+  hasDefuser: boolean;
+  hasBomb: boolean;
+}
+
+export type BuyType = 'full' | 'force' | 'half' | 'eco' | 'pistol';
+
+// Kill position for heatmaps
+export interface KillPosition {
+  x: number;
+  y: number;
+  z: number;
+  isKiller: boolean; // true = killer position, false = victim position
+  weapon: string;
+  headshot: boolean;
+  round: number;
+  tick: number;
+  killerTeam: Team;
+  victimTeam: Team;
+}
+
+// Utility analysis
+export interface UtilityStats {
+  flashesThrown: number;
+  enemiesFlashed: number;
+  teammatesFlashed: number;
+  totalEnemyBlindTime: number; // seconds
+  totalTeammateBlindTime: number;
+  smokesThrown: number;
+  molliesThrown: number;
+  heGrenadesThrown: number;
+  heDamage: number;
+  mollyDamage: number;
+}
+
+export interface GrenadePosition {
+  x: number;
+  y: number;
+  z: number;
+  grenadeType: 'smoke' | 'flashbang' | 'hegrenade' | 'molotov' | 'incendiary';
+  thrower: string;
+  throwerName: string;
+  throwerTeam: Team;
+  round: number;
+  tick: number;
+  playersBlinded?: number; // for flashbangs
+  enemiesBlinded?: number;
+}
+
+export interface OpeningDuel {
+  round: number;
+  tick: number;
+  winner: string;
+  winnerName: string;
+  winnerTeam: Team;
+  loser: string;
+  loserName: string;
+  loserTeam: Team;
+  weapon: string;
+  headshot: boolean;
+  winnerPosition: Vector3;
+  loserPosition: Vector3;
+}
+
+export interface SiteStats {
+  site: 'A' | 'B';
+  plants: number;
+  defuses: number;
+  explosions: number;
+  attackWins: number;
+  defenseWins: number;
+}
+
+// Full analysis data
+export interface DemoAnalysis {
+  demoId: string;
+  mapName: string;
+  playerStats: PlayerStats[];
+  roundEconomies: RoundEconomy[];
+  killPositions: KillPosition[];
+  teamStats: {
+    ct: TeamStats;
+    t: TeamStats;
+  };
+  matchSummary: MatchSummary;
+  // Phase 2 additions
+  utilityStats: Record<string, UtilityStats>; // keyed by steamId
+  grenadePositions: GrenadePosition[];
+  openingDuels: OpeningDuel[];
+  siteStats: {
+    A: SiteStats;
+    B: SiteStats;
+  };
+}
+
+export interface TeamStats {
+  roundsWon: number;
+  roundsLost: number;
+  kills: number;
+  deaths: number;
+  bombPlants: number;
+  bombDefuses: number;
+  avgEquipmentValue: number;
+}
+
+export interface MatchSummary {
+  totalRounds: number;
+  finalScoreCT: number;
+  finalScoreT: number;
+  duration: number;
+  overtimeRounds: number;
+  mvp?: {
+    steamId: string;
+    name: string;
+    reason: string;
+  };
 }
 
 // API response types

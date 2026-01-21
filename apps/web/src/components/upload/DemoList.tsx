@@ -127,6 +127,23 @@ function DemoCard({ demo, onDelete, onReparse }: DemoCardProps) {
             </Button>
           )}
 
+          {/* Reparse button - visible on hover for ready demos */}
+          {isReady && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className={cn(
+                'h-10 w-10 text-muted-foreground',
+                'opacity-0 group-hover:opacity-100 transition-all duration-200',
+                'hover:text-primary hover:bg-primary/10'
+              )}
+              onClick={() => onReparse?.(demo.id)}
+              title="Reparse demo"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+          )}
+
           <Button
             size="icon"
             variant="ghost"
@@ -136,6 +153,7 @@ function DemoCard({ demo, onDelete, onReparse }: DemoCardProps) {
               'hover:text-destructive hover:bg-destructive/10'
             )}
             onClick={() => onDelete?.(demo.id)}
+            title="Delete demo"
           >
             <Trash2 className="h-4 w-4" />
           </Button>

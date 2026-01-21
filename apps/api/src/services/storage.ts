@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import type { ParsedDemo } from '@cs2-analyzer/shared';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, '../../data/demos');
@@ -31,9 +32,9 @@ export async function saveParsedDemo(
   return parsedPath;
 }
 
-export async function loadParsedDemo(parsedPath: string): Promise<unknown> {
+export async function loadParsedDemo(parsedPath: string): Promise<ParsedDemo> {
   const content = await fs.readFile(parsedPath, 'utf-8');
-  return JSON.parse(content);
+  return JSON.parse(content) as ParsedDemo;
 }
 
 export async function deleteDemoFiles(demoId: string): Promise<void> {

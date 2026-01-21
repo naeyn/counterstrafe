@@ -1,16 +1,19 @@
 import type { ParsedRound } from '@cs2-analyzer/shared';
 import { cn } from '@/lib/utils';
+import { FirstBloodBadge } from './FirstBloodBadge';
 
 interface RoundSelectorProps {
   rounds: ParsedRound[];
   currentRound: number;
   onRoundChange: (round: number) => void;
+  onSeekToTick?: (tickIndex: number) => void;
 }
 
 export function RoundSelector({
   rounds,
   currentRound,
   onRoundChange,
+  onSeekToTick,
 }: RoundSelectorProps) {
   if (rounds.length === 0) {
     return null;
@@ -66,6 +69,11 @@ export function RoundSelector({
             <span className="text-t font-bold text-2xl tabular-nums">{finalScore.t}</span>
           </div>
         </div>
+      </div>
+
+      {/* First Blood Badge */}
+      <div className="flex justify-center mb-4">
+        <FirstBloodBadge round={currentRoundData} onSeek={onSeekToTick} />
       </div>
 
       {/* Round pills */}

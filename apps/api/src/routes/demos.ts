@@ -3,7 +3,8 @@ import { nanoid } from 'nanoid';
 import { db } from '../db/schema.js';
 import { saveDemoFile, saveParsedDemo, loadParsedDemo, deleteDemoFiles } from '../services/storage.js';
 import { parseDemo } from '../services/parser.js';
-import type { Demo, ApiResponse, DemoListResponse, UploadResponse, ParsedDemoResponse } from '@cs2-analyzer/shared';
+import { analyzeDemo } from '../services/analysis.js';
+import type { Demo, ApiResponse, DemoListResponse, UploadResponse, ParsedDemoResponse, DemoAnalysis } from '@cs2-analyzer/shared';
 
 export async function demoRoutes(app: FastifyInstance) {
   // List all demos
@@ -233,6 +234,54 @@ export async function demoRoutes(app: FastifyInstance) {
       return reply.status(500).send({
         success: false,
         error: error instanceof Error ? error.message : 'Failed to delete demo',
+      });
+    }
+  });
+
+  // Get demo analysis (player stats, economy, heatmaps)
+  app.get<{
+    Params: { id: string };
+    Reply: ApiResponse<DemoAnalysis>;
+  }>('/demos/:id/analysis', async (request, reply) => {
+    try {
+      const { id } = request.params;
+
+      const demo = db.prepare(`
+        SELECT
+          id,
+          status,
+          parsed_path as parsedPath
+        FROM demos
+        WHERE id = ?
+      `).get(id) as { id: string; status: string; parsedPath: string | null } | undefined;
+
+      if (!demo) {
+        return reply.status(404).send({
+          success: false,
+          error: 'Demo not found',
+        });
+      }
+
+      if (demo.status !== 'ready' || !demo.parsedPath) {
+        return reply.status(400).send({
+          success: false,
+          error: 'Demo not yet parsed',
+        });
+      }
+
+      // Load parsed demo and generate analysis
+      const parsed = await loadParsedDemo(demo.parsedPath);
+      const analysis = analyzeDemo(parsed, id);
+
+      return {
+        success: true,
+        data: analysis,
+      };
+    } catch (error) {
+      console.error('Analysis error:', error);
+      return reply.status(500).send({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to analyze demo',
       });
     }
   });
