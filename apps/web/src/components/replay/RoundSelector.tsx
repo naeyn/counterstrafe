@@ -1,6 +1,5 @@
 import type { ParsedRound } from '@cs2-analyzer/shared';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
 
 interface RoundSelectorProps {
   rounds: ParsedRound[];
@@ -23,27 +22,54 @@ export function RoundSelector({
     t: lastRound?.tScore ?? 0,
   };
 
+  const currentRoundData = rounds[currentRound - 1];
+
   return (
-    <div className="space-y-3 p-4 bg-card rounded-lg border">
-      {/* Score display */}
-      <div className="flex items-center justify-center gap-4">
-        <div className="flex items-center gap-2">
-          <Badge variant="ct" className="text-lg px-3 py-1">
-            CT
-          </Badge>
-          <span className="text-2xl font-bold">{finalScore.ct}</span>
+    <div className="card-premium p-5">
+      {/* Score + Round Info */}
+      <div className="flex items-center justify-between mb-6">
+        {/* CT Score */}
+        <div className="flex items-center gap-4">
+          <div className="w-14 h-14 rounded-xl bg-ct/10 border border-ct/20 flex items-center justify-center">
+            <span className="text-ct font-bold text-2xl tabular-nums">{finalScore.ct}</span>
+          </div>
+          <div>
+            <span className="text-sm font-semibold text-ct block">CT</span>
+            <span className="text-xs text-muted-foreground">Counter-Terrorists</span>
+          </div>
         </div>
-        <span className="text-muted-foreground">vs</span>
-        <div className="flex items-center gap-2">
-          <span className="text-2xl font-bold">{finalScore.t}</span>
-          <Badge variant="t" className="text-lg px-3 py-1">
-            T
-          </Badge>
+
+        {/* Current Round Info */}
+        <div className="text-center">
+          <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Round</div>
+          <div className="text-3xl font-bold tabular-nums text-foreground">{currentRound}</div>
+          {currentRoundData && (
+            <div className="text-sm text-muted-foreground mt-1">
+              <span className={cn(
+                'font-semibold',
+                currentRoundData.winner === 'CT' ? 'text-ct' : 'text-t'
+              )}>
+                {currentRoundData.winner}
+              </span>
+              {' '}{formatWinReason(currentRoundData.winReason)}
+            </div>
+          )}
+        </div>
+
+        {/* T Score */}
+        <div className="flex items-center gap-4">
+          <div>
+            <span className="text-sm font-semibold text-t block text-right">T</span>
+            <span className="text-xs text-muted-foreground">Terrorists</span>
+          </div>
+          <div className="w-14 h-14 rounded-xl bg-t/10 border border-t/20 flex items-center justify-center">
+            <span className="text-t font-bold text-2xl tabular-nums">{finalScore.t}</span>
+          </div>
         </div>
       </div>
 
       {/* Round pills */}
-      <div className="flex flex-wrap gap-1 justify-center">
+      <div className="flex flex-wrap gap-2 justify-center">
         {rounds.map((round) => (
           <RoundPill
             key={round.roundNumber}
@@ -52,27 +78,6 @@ export function RoundSelector({
             onClick={() => onRoundChange(round.roundNumber)}
           />
         ))}
-      </div>
-
-      {/* Current round info */}
-      <div className="text-center text-sm text-muted-foreground">
-        Round {currentRound} of {rounds.length}
-        {rounds[currentRound - 1] && (
-          <span className="ml-2">
-            - Won by{' '}
-            <span
-              className={cn(
-                'font-medium',
-                rounds[currentRound - 1].winner === 'CT'
-                  ? 'text-ct'
-                  : 'text-t'
-              )}
-            >
-              {rounds[currentRound - 1].winner}
-            </span>
-            {' '}({formatWinReason(rounds[currentRound - 1].winReason)})
-          </span>
-        )}
       </div>
     </div>
   );
@@ -85,20 +90,18 @@ interface RoundPillProps {
 }
 
 function RoundPill({ round, isActive, onClick }: RoundPillProps) {
-  const winnerColor = round.winner === 'CT' ? 'bg-ct' : 'bg-t';
-
   return (
     <button
       onClick={onClick}
       className={cn(
-        'w-7 h-7 rounded text-xs font-medium transition-all',
+        'w-8 h-8 rounded-lg text-xs font-semibold transition-all duration-200',
         'flex items-center justify-center',
+        round.winner === 'CT'
+          ? 'bg-ct/10 text-ct border border-ct/20 hover:bg-ct/20'
+          : 'bg-t/10 text-t border border-t/20 hover:bg-t/20',
         isActive
-          ? cn(winnerColor, 'text-white ring-2 ring-white ring-offset-2 ring-offset-background')
-          : cn(
-              winnerColor,
-              'text-white/80 opacity-60 hover:opacity-100'
-            )
+          ? 'ring-2 ring-primary ring-offset-2 ring-offset-background scale-110'
+          : 'opacity-70 hover:opacity-100'
       )}
     >
       {round.roundNumber}
@@ -109,15 +112,15 @@ function RoundPill({ round, isActive, onClick }: RoundPillProps) {
 function formatWinReason(reason: string): string {
   switch (reason) {
     case 'elimination':
-      return 'Elimination';
+      return 'eliminated';
     case 'bomb_defused':
-      return 'Bomb Defused';
+      return 'defused';
     case 'bomb_exploded':
-      return 'Bomb Exploded';
+      return 'exploded';
     case 'time_ran_out':
-      return 'Time';
+      return 'time';
     case 'target_saved':
-      return 'Target Saved';
+      return 'saved';
     default:
       return reason;
   }

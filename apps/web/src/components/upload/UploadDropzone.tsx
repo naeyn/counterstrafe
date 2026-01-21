@@ -1,9 +1,8 @@
 import { useCallback, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { Upload, File, X, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { Upload, File, X, Check, AlertCircle, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { uploadDemo } from '@/lib/api';
-import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 
 interface UploadFile {
@@ -32,7 +31,6 @@ export function UploadDropzone({ onUploadComplete }: UploadDropzoneProps) {
 
     setFiles((prev) => [...prev, ...newFiles]);
 
-    // Upload files sequentially
     for (const uploadFile of newFiles) {
       setFiles((prev) =>
         prev.map((f) =>
@@ -76,9 +74,7 @@ export function UploadDropzone({ onUploadComplete }: UploadDropzoneProps) {
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: {
-      'application/octet-stream': ['.dem'],
-    },
+    accept: { 'application/octet-stream': ['.dem'] },
     multiple: true,
   });
 
@@ -91,84 +87,116 @@ export function UploadDropzone({ onUploadComplete }: UploadDropzoneProps) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      {/* Dropzone */}
       <div
         {...getRootProps()}
         className={cn(
-          'relative flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 transition-colors cursor-pointer',
+          'relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-12 transition-all duration-300 cursor-pointer',
           isDragActive
             ? 'border-primary bg-primary/5'
-            : 'border-border hover:border-primary/50 hover:bg-muted/50'
+            : 'border-border hover:border-primary/40 hover:bg-card-hover'
         )}
       >
         <input {...getInputProps()} />
-        <Upload
+
+        {/* Icon with glow effect */}
+        <div
           className={cn(
-            'h-10 w-10 mb-4 transition-colors',
-            isDragActive ? 'text-primary' : 'text-muted-foreground'
+            'relative w-16 h-16 rounded-2xl flex items-center justify-center mb-6 transition-all duration-300',
+            isDragActive
+              ? 'bg-primary/15 border border-primary/30'
+              : 'bg-secondary border border-border'
           )}
-        />
-        <p className="text-sm font-medium">
-          {isDragActive ? 'Drop demos here...' : 'Drag & drop CS2 demo files'}
+        >
+          <Upload
+            className={cn(
+              'h-7 w-7 transition-all duration-300',
+              isDragActive ? 'text-primary scale-110' : 'text-muted-foreground'
+            )}
+          />
+          {isDragActive && (
+            <div className="absolute inset-0 bg-primary/20 rounded-2xl blur-xl animate-pulse-glow" />
+          )}
+        </div>
+
+        <p className="text-lg font-medium mb-2 text-foreground">
+          {isDragActive ? 'Drop demos here' : 'Drag & drop demo files'}
         </p>
-        <p className="text-xs text-muted-foreground mt-1">
-          or click to browse (.dem files)
+        <p className="text-sm text-muted-foreground">
+          .dem files up to 500MB
         </p>
       </div>
 
+      {/* File list */}
       {files.length > 0 && (
-        <div className="space-y-2">
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium">Uploads</h3>
+            <span className="text-sm text-muted-foreground">
+              {files.filter(f => f.status === 'done').length} of {files.length} uploaded
+            </span>
             {files.some((f) => f.status === 'done') && (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={clearCompleted}
-                className="text-xs"
+                className="text-sm h-8"
               >
                 Clear completed
               </Button>
             )}
           </div>
-          <div className="space-y-2">
+
+          <div className="space-y-3">
             {files.map((f) => (
               <div
                 key={f.id}
-                className="flex items-center gap-3 rounded-lg border bg-card p-3"
+                className={cn(
+                  'flex items-center gap-4 rounded-xl border bg-card/50 p-4 transition-all duration-300',
+                  f.status === 'done' && 'border-green-500/30 bg-green-500/5',
+                  f.status === 'error' && 'border-destructive/30 bg-destructive/5'
+                )}
               >
-                <File className="h-4 w-4 text-muted-foreground shrink-0" />
+                <div className={cn(
+                  'w-10 h-10 rounded-lg flex items-center justify-center',
+                  f.status === 'done' ? 'bg-green-500/10' :
+                  f.status === 'error' ? 'bg-destructive/10' : 'bg-secondary'
+                )}>
+                  <File className="h-5 w-5 text-muted-foreground" />
+                </div>
+
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{f.file.name}</p>
+                  <p className="font-medium truncate text-foreground">{f.file.name}</p>
                   {f.status === 'uploading' && (
-                    <Progress value={f.progress} className="mt-2 h-1" />
+                    <div className="mt-2 h-1 rounded-full bg-secondary overflow-hidden">
+                      <div
+                        className="h-full bg-primary transition-all duration-300 ease-out"
+                        style={{ width: `${f.progress}%` }}
+                      />
+                    </div>
                   )}
                   {f.status === 'error' && (
-                    <p className="text-xs text-destructive mt-1">{f.error}</p>
+                    <p className="text-sm text-destructive mt-1">{f.error}</p>
                   )}
                 </div>
-                <div className="shrink-0">
-                  {f.status === 'pending' && (
-                    <div className="h-5 w-5 rounded-full bg-muted" />
-                  )}
+
+                <div className="flex items-center gap-3">
                   {f.status === 'uploading' && (
                     <Loader2 className="h-5 w-5 text-primary animate-spin" />
                   )}
                   {f.status === 'done' && (
-                    <CheckCircle2 className="h-5 w-5 text-green-500" />
+                    <Check className="h-5 w-5 text-green-500" />
                   )}
                   {f.status === 'error' && (
                     <AlertCircle className="h-5 w-5 text-destructive" />
                   )}
+                  <button
+                    onClick={() => removeFile(f.id)}
+                    className="p-2 rounded-lg hover:bg-secondary transition-colors"
+                  >
+                    <X className="h-4 w-4 text-muted-foreground" />
+                  </button>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6"
-                  onClick={() => removeFile(f.id)}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
               </div>
             ))}
           </div>

@@ -1,10 +1,12 @@
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Maximize2, BarChart3, Play } from 'lucide-react';
 import { useState } from 'react';
 import { getParsedDemo } from '@/lib/api';
 import { useReplayState } from '@/hooks/useReplayState';
+import { useAnalysis } from '@/hooks/useAnalysis';
 import { getMapDisplayName } from '@/lib/utils';
+import { getMapConfig } from '@/lib/maps';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ReplayCanvas } from '@/components/replay/ReplayCanvas';
@@ -12,11 +14,15 @@ import { ReplayControls } from '@/components/replay/ReplayControls';
 import { RoundSelector } from '@/components/replay/RoundSelector';
 import { PlayerList } from '@/components/replay/PlayerList';
 import { EventFeed } from '@/components/replay/EventFeed';
+import { PlayerStatsTable, EconomyGraph, KillHeatmap, MatchSummary } from '@/components/analysis';
+
+type ViewTab = 'replay' | 'analysis';
 
 export function DemoPage() {
   const { id } = useParams<{ id: string }>();
   const [showNames, setShowNames] = useState(true);
   const [showHealth, setShowHealth] = useState(true);
+  const [activeTab, setActiveTab] = useState<ViewTab>('replay');
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['demo', id, 'parsed'],
@@ -25,13 +31,17 @@ export function DemoPage() {
   });
 
   const replay = useReplayState(data?.parsed ?? null);
+  const { data: analysis, isLoading: analysisLoading } = useAnalysis(id);
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="flex items-center justify-center min-h-[80vh]">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto" />
-          <p className="mt-4 text-muted-foreground">Loading demo...</p>
+          <div className="relative w-12 h-12 mx-auto mb-6">
+            <div className="absolute inset-0 border-2 border-primary/30 rounded-full" />
+            <div className="absolute inset-0 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+          <p className="text-muted-foreground font-medium">Loading demo...</p>
         </div>
       </div>
     );
@@ -39,14 +49,17 @@ export function DemoPage() {
 
   if (error || !data) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="flex items-center justify-center min-h-[80vh]">
         <div className="text-center">
-          <p className="text-destructive">Failed to load demo</p>
-          <p className="text-sm text-muted-foreground mt-1">
-            {error instanceof Error ? error.message : 'Unknown error'}
+          <div className="w-16 h-16 rounded-2xl bg-destructive/10 border border-destructive/20 flex items-center justify-center mx-auto mb-6">
+            <Maximize2 className="h-7 w-7 text-destructive" />
+          </div>
+          <h2 className="text-xl font-semibold mb-2 text-foreground">Failed to load demo</h2>
+          <p className="text-muted-foreground mb-6">
+            {error instanceof Error ? error.message : 'The demo could not be loaded'}
           </p>
-          <Button asChild variant="outline" className="mt-4">
-            <Link to="/">Back to demos</Link>
+          <Button asChild variant="outline">
+            <Link to="/demos">Back to demos</Link>
           </Button>
         </div>
       </div>
@@ -56,99 +69,241 @@ export function DemoPage() {
   const { demo, parsed } = data;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Button asChild variant="ghost" size="icon">
-            <Link to="/">
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-          </Button>
-          <div>
-            <h1 className="text-xl font-semibold">{demo.filename}</h1>
-            <div className="flex items-center gap-2 mt-1">
-              <Badge variant="secondary">
-                {getMapDisplayName(parsed.metadata.mapName)}
-              </Badge>
-              <span className="text-sm text-muted-foreground">
-                {parsed.rounds.length} rounds
-              </span>
+    <div className="min-h-screen bg-background">
+      {/* Premium Header */}
+      <div className="border-b border-border-subtle bg-card/30 backdrop-blur-sm sticky top-20 z-40">
+        <div className="container py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Button asChild variant="ghost" size="icon" className="h-9 w-9">
+                <Link to="/demos">
+                  <ArrowLeft className="h-4 w-4" />
+                </Link>
+              </Button>
+              <div className="flex items-center gap-3">
+                <h1 className="text-base font-semibold truncate max-w-[200px] sm:max-w-none text-foreground">
+                  {demo.filename}
+                </h1>
+                <Badge variant="secondary" className="hidden sm:inline-flex">
+                  {getMapDisplayName(parsed.metadata.mapName)}
+                </Badge>
+              </div>
+            </div>
+
+            {/* Tab buttons + View toggles */}
+            <div className="flex items-center gap-4">
+              {/* Premium Tab Switcher */}
+              <div className="flex bg-secondary rounded-xl p-1">
+                <button
+                  onClick={() => setActiveTab('replay')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+                    activeTab === 'replay'
+                      ? 'bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Play className="h-4 w-4" />
+                  Replay
+                </button>
+                <button
+                  onClick={() => setActiveTab('analysis')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+                    activeTab === 'analysis'
+                      ? 'bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <BarChart3 className="h-4 w-4" />
+                  Analysis
+                </button>
+              </div>
+
+              {/* View toggles - only show for replay tab */}
+              {activeTab === 'replay' && (
+                <div className="hidden sm:flex items-center gap-2">
+                  <Button
+                    variant={showNames ? 'secondary' : 'ghost'}
+                    size="sm"
+                    onClick={() => setShowNames(!showNames)}
+                    className="h-9"
+                  >
+                    {showNames ? <Eye className="h-4 w-4 mr-2" /> : <EyeOff className="h-4 w-4 mr-2" />}
+                    Names
+                  </Button>
+                  <Button
+                    variant={showHealth ? 'secondary' : 'ghost'}
+                    size="sm"
+                    onClick={() => setShowHealth(!showHealth)}
+                    className="h-9"
+                  >
+                    {showHealth ? <Eye className="h-4 w-4 mr-2" /> : <EyeOff className="h-4 w-4 mr-2" />}
+                    Health
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </div>
-
-        {/* View options */}
-        <div className="flex items-center gap-2">
-          <Button
-            variant={showNames ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={() => setShowNames(!showNames)}
-          >
-            {showNames ? <Eye className="h-4 w-4 mr-1" /> : <EyeOff className="h-4 w-4 mr-1" />}
-            Names
-          </Button>
-          <Button
-            variant={showHealth ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={() => setShowHealth(!showHealth)}
-          >
-            {showHealth ? <Eye className="h-4 w-4 mr-1" /> : <EyeOff className="h-4 w-4 mr-1" />}
-            Health
-          </Button>
-        </div>
       </div>
 
-      {/* Round selector */}
-      <RoundSelector
-        rounds={parsed.rounds}
-        currentRound={replay.state.currentRound}
-        onRoundChange={replay.setRound}
+      {/* Main Content */}
+      <div className="container py-8">
+        {activeTab === 'replay' ? (
+          <>
+            {/* Round Selector */}
+            <RoundSelector
+              rounds={parsed.rounds}
+              currentRound={replay.state.currentRound}
+              onRoundChange={replay.setRound}
+            />
+
+            {/* Player/Canvas/Events Grid */}
+            <div className="mt-8 grid grid-cols-1 xl:grid-cols-[300px,1fr,300px] gap-6">
+              {/* Left Sidebar - Players */}
+              <div className="hidden xl:block space-y-4">
+                <PlayerList tickData={replay.currentTick} side="left" />
+              </div>
+
+              {/* Center - Canvas + Controls */}
+              <div className="space-y-6">
+                <div className="relative aspect-square max-w-[700px] mx-auto w-full rounded-2xl overflow-hidden border border-border bg-card shadow-xl shadow-black/20">
+                  <ReplayCanvas
+                    mapName={parsed.metadata.mapName}
+                    tickData={replay.currentTick}
+                    width={700}
+                    height={700}
+                    showNames={showNames}
+                    showHealth={showHealth}
+                  />
+                </div>
+
+                <ReplayControls
+                  isPlaying={replay.state.isPlaying}
+                  progress={replay.progress}
+                  currentTime={replay.currentTime}
+                  totalTime={replay.totalTime}
+                  playbackSpeed={replay.state.playbackSpeed}
+                  onTogglePlay={replay.togglePlay}
+                  onSeek={(pct) => {
+                    const tickIndex = Math.floor((pct / 100) * (replay.totalTicks - 1));
+                    replay.setTickIndex(tickIndex);
+                  }}
+                  onSpeedChange={replay.setPlaybackSpeed}
+                  onSkipBackward={replay.skipBackward}
+                  onSkipForward={replay.skipForward}
+                  onSeekToStart={replay.seekToStart}
+                  onSeekToEnd={replay.seekToEnd}
+                />
+              </div>
+
+              {/* Right Sidebar - Events */}
+              <div className="hidden xl:block">
+                <EventFeed
+                  round={replay.currentRoundData}
+                  currentTick={replay.currentTick?.tick ?? 0}
+                />
+              </div>
+            </div>
+
+            {/* Mobile: Players and Events below canvas */}
+            <div className="xl:hidden mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <PlayerList tickData={replay.currentTick} />
+              <EventFeed
+                round={replay.currentRoundData}
+                currentTick={replay.currentTick?.tick ?? 0}
+              />
+            </div>
+          </>
+        ) : (
+          /* Analysis Tab Content */
+          <AnalysisView
+            analysis={analysis}
+            isLoading={analysisLoading}
+            mapName={parsed.metadata.mapName}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface AnalysisViewProps {
+  analysis: ReturnType<typeof useAnalysis>['data'];
+  isLoading: boolean;
+  mapName: string;
+}
+
+function AnalysisView({ analysis, isLoading, mapName }: AnalysisViewProps) {
+  const mapConfig = getMapConfig(mapName);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-32">
+        <div className="text-center">
+          <div className="relative w-12 h-12 mx-auto mb-6">
+            <div className="absolute inset-0 border-2 border-primary/30 rounded-full" />
+            <div className="absolute inset-0 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+          <p className="text-muted-foreground font-medium">Loading analysis...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!analysis) {
+    return (
+      <div className="text-center py-32 text-muted-foreground">
+        Analysis data not available
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      {/* Match Summary */}
+      <MatchSummary
+        summary={analysis.matchSummary}
+        teamStats={analysis.teamStats}
+        players={analysis.playerStats}
       />
 
-      {/* Main content */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr,320px] gap-6">
-        {/* Canvas + Controls */}
-        <div className="space-y-4">
-          <div className="flex justify-center bg-card rounded-lg border p-4">
-            <ReplayCanvas
-              mapName={parsed.metadata.mapName}
-              tickData={replay.currentTick}
-              width={700}
-              height={700}
-              showNames={showNames}
-              showHealth={showHealth}
-            />
-          </div>
-
-          <ReplayControls
-            isPlaying={replay.state.isPlaying}
-            progress={replay.progress}
-            currentTime={replay.currentTime}
-            totalTime={replay.totalTime}
-            playbackSpeed={replay.state.playbackSpeed}
-            onTogglePlay={replay.togglePlay}
-            onSeek={(pct) => {
-              const tickIndex = Math.floor((pct / 100) * (replay.totalTicks - 1));
-              replay.setTickIndex(tickIndex);
-            }}
-            onSpeedChange={replay.setPlaybackSpeed}
-            onSkipBackward={replay.skipBackward}
-            onSkipForward={replay.skipForward}
-            onSeekToStart={replay.seekToStart}
-            onSeekToEnd={replay.seekToEnd}
-          />
+      {/* Player Stats */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* CT Team */}
+        <div className="card-premium p-6">
+          <h3 className="text-sm font-semibold text-ct mb-4 flex items-center gap-2">
+            <span className="w-2.5 h-2.5 bg-ct rounded-full" />
+            CT Side (Started)
+          </h3>
+          <PlayerStatsTable players={analysis.playerStats} team="CT" />
         </div>
 
-        {/* Sidebar */}
-        <div className="space-y-4">
-          <PlayerList tickData={replay.currentTick} />
-          <EventFeed
-            round={replay.currentRoundData}
-            currentTick={replay.currentTick?.tick ?? 0}
-          />
+        {/* T Team */}
+        <div className="card-premium p-6">
+          <h3 className="text-sm font-semibold text-t mb-4 flex items-center gap-2">
+            <span className="w-2.5 h-2.5 bg-t rounded-full" />
+            T Side (Started)
+          </h3>
+          <PlayerStatsTable players={analysis.playerStats} team="T" />
         </div>
       </div>
+
+      {/* Economy Graph */}
+      <div className="card-premium p-6">
+        <EconomyGraph economies={analysis.roundEconomies} />
+      </div>
+
+      {/* Kill Heatmap */}
+      {mapConfig && (
+        <div className="card-premium p-6">
+          <KillHeatmap
+            positions={analysis.killPositions}
+            mapConfig={mapConfig}
+            width={700}
+            height={700}
+          />
+        </div>
+      )}
     </div>
   );
 }

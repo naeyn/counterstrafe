@@ -50,8 +50,8 @@ export function ReplayCanvas({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Clear canvas
-    ctx.fillStyle = '#1a1d23';
+    // Clear canvas with new design system background
+    ctx.fillStyle = '#131316';
     ctx.fillRect(0, 0, width, height);
 
     // Draw map image
@@ -60,10 +60,10 @@ export function ReplayCanvas({
       ctx.drawImage(mapImage, 0, 0, width, height);
       ctx.globalAlpha = 1;
     } else {
-      // Draw grid if no map
-      ctx.strokeStyle = '#2a2d33';
+      // Draw grid if no map - using new design system colors
+      ctx.strokeStyle = '#222225';
       ctx.lineWidth = 1;
-      for (let i = 0; i <= width; i += 50) {
+      for (let i = 0; i <= width; i += 40) {
         ctx.beginPath();
         ctx.moveTo(i, 0);
         ctx.lineTo(i, height);
@@ -111,15 +111,19 @@ export function ReplayCanvas({
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Fill with team color (or white if flashed)
+      // Fill with team color
       ctx.beginPath();
       ctx.arc(pos.x, pos.y, PLAYER_RADIUS, 0, Math.PI * 2);
-      if (flashIntensity > 0.1) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${flashIntensity})`;
-      } else {
-        ctx.fillStyle = teamColor;
-      }
+      ctx.fillStyle = teamColor;
       ctx.fill();
+
+      // Overlay flash effect (white with varying opacity)
+      if (flashIntensity > 0.05) {
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, PLAYER_RADIUS, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.9, flashIntensity)})`;
+        ctx.fill();
+      }
 
       // Health bar (if not full)
       if (showHealth && player.health < 100) {
@@ -139,11 +143,11 @@ export function ReplayCanvas({
 
       // Player name
       if (showNames) {
-        ctx.font = '10px Inter, sans-serif';
+        ctx.font = '500 10px Outfit, system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = 'white';
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+        ctx.lineWidth = 3;
         const nameY = pos.y - PLAYER_RADIUS - 6;
         ctx.strokeText(player.name, pos.x, nameY);
         ctx.fillText(player.name, pos.x, nameY);
@@ -151,7 +155,7 @@ export function ReplayCanvas({
 
       // Weapon indicator
       if (showWeapons) {
-        ctx.font = '8px Inter, sans-serif';
+        ctx.font = '8px Outfit, system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
         ctx.fillText(player.weapon, pos.x, pos.y + PLAYER_RADIUS + 16);

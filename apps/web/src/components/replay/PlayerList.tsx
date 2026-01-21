@@ -4,12 +4,13 @@ import { Skull, Shield, Heart } from 'lucide-react';
 
 interface PlayerListProps {
   tickData: TickData | undefined;
+  side?: 'left' | 'right';
 }
 
-export function PlayerList({ tickData }: PlayerListProps) {
+export function PlayerList({ tickData, side }: PlayerListProps) {
   if (!tickData) {
     return (
-      <div className="p-4 bg-card rounded-lg border text-center text-muted-foreground">
+      <div className="card-premium p-6 text-center text-sm text-muted-foreground">
         No player data
       </div>
     );
@@ -18,39 +19,62 @@ export function PlayerList({ tickData }: PlayerListProps) {
   const ctPlayers = tickData.players.filter((p) => p.team === 'CT');
   const tPlayers = tickData.players.filter((p) => p.team === 'T');
 
+  // For side layout, stack teams vertically
+  if (side) {
+    return (
+      <div className="space-y-4">
+        <TeamCard team="CT" players={ctPlayers} />
+        <TeamCard team="T" players={tPlayers} />
+      </div>
+    );
+  }
+
+  // Default: side-by-side
   return (
     <div className="grid grid-cols-2 gap-4">
-      <TeamList team="CT" players={ctPlayers} />
-      <TeamList team="T" players={tPlayers} />
+      <TeamCard team="CT" players={ctPlayers} />
+      <TeamCard team="T" players={tPlayers} />
     </div>
   );
 }
 
-interface TeamListProps {
+interface TeamCardProps {
   team: Team;
   players: TickData['players'];
 }
 
-function TeamList({ team, players }: TeamListProps) {
+function TeamCard({ team, players }: TeamCardProps) {
   const aliveCount = players.filter((p) => p.isAlive).length;
+  const isCT = team === 'CT';
 
   return (
-    <div
-      className={cn(
-        'rounded-lg border overflow-hidden',
-        team === 'CT' ? 'border-ct/30' : 'border-t/30'
-      )}
-    >
+    <div className="card-premium overflow-hidden">
+      {/* Team Header */}
       <div
         className={cn(
-          'px-3 py-2 font-medium text-sm flex items-center justify-between',
-          team === 'CT' ? 'bg-ct/20 text-ct' : 'bg-t/20 text-t'
+          'px-4 py-3 flex items-center justify-between border-b',
+          isCT ? 'bg-ct/5 border-ct/20' : 'bg-t/5 border-t/20'
         )}
       >
-        <span>{team === 'CT' ? 'Counter-Terrorists' : 'Terrorists'}</span>
-        <span className="text-xs opacity-70">{aliveCount} alive</span>
+        <div className="flex items-center gap-2">
+          <div className={cn(
+            'w-2.5 h-2.5 rounded-full',
+            isCT ? 'bg-ct' : 'bg-t'
+          )} />
+          <span className={cn('text-sm font-semibold', isCT ? 'text-ct' : 'text-t')}>
+            {isCT ? 'Counter-Terrorists' : 'Terrorists'}
+          </span>
+        </div>
+        <span className={cn(
+          'text-xs font-medium px-2 py-0.5 rounded-md',
+          isCT ? 'bg-ct/10 text-ct' : 'bg-t/10 text-t'
+        )}>
+          {aliveCount} alive
+        </span>
       </div>
-      <div className="divide-y divide-border">
+
+      {/* Players */}
+      <div className="divide-y divide-border-subtle">
         {players.map((player) => (
           <PlayerRow key={player.steamId} player={player} />
         ))}
@@ -64,49 +88,50 @@ interface PlayerRowProps {
 }
 
 function PlayerRow({ player }: PlayerRowProps) {
+  const isCT = player.team === 'CT';
+
   return (
     <div
       className={cn(
-        'px-3 py-2 flex items-center gap-2 text-sm',
-        !player.isAlive && 'opacity-50'
+        'px-4 py-3 flex items-center gap-3 transition-colors',
+        !player.isAlive && 'opacity-40 bg-card/50'
       )}
     >
-      {/* Status icon */}
+      {/* Status indicator */}
       {player.isAlive ? (
         <div
           className={cn(
-            'w-2 h-2 rounded-full',
-            player.team === 'CT' ? 'bg-ct' : 'bg-t'
+            'w-2 h-2 rounded-full shrink-0',
+            isCT ? 'bg-ct' : 'bg-t'
           )}
         />
       ) : (
-        <Skull className="w-3 h-3 text-destructive" />
+        <Skull className="w-4 h-4 text-muted-foreground shrink-0" />
       )}
 
       {/* Name */}
-      <span className="flex-1 truncate font-medium">{player.name}</span>
+      <span className="flex-1 text-sm font-medium truncate text-foreground">
+        {player.name}
+      </span>
 
-      {/* Health & Armor */}
+      {/* Stats */}
       {player.isAlive && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1">
-            <Heart className="w-3 h-3 text-green-500" />
-            <span>{player.health}</span>
+        <div className="flex items-center gap-3 text-xs shrink-0">
+          <div className="flex items-center gap-1.5">
+            <Heart className="w-3.5 h-3.5 text-green-500" />
+            <span className="tabular-nums w-7 text-right font-mono text-foreground">
+              {player.health}
+            </span>
           </div>
           {player.armor > 0 && (
-            <div className="flex items-center gap-1">
-              <Shield className="w-3 h-3 text-blue-500" />
-              <span>{player.armor}</span>
+            <div className="flex items-center gap-1.5">
+              <Shield className="w-3.5 h-3.5 text-blue-400" />
+              <span className="tabular-nums w-7 text-right font-mono text-foreground">
+                {player.armor}
+              </span>
             </div>
           )}
         </div>
-      )}
-
-      {/* Weapon */}
-      {player.isAlive && (
-        <span className="text-xs text-muted-foreground w-16 truncate text-right">
-          {player.weapon}
-        </span>
       )}
     </div>
   );

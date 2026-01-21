@@ -42,33 +42,35 @@ export function ReplayControls({
   onSeekToEnd,
 }: ReplayControlsProps) {
   return (
-    <div className="space-y-3 p-4 bg-card rounded-lg border">
+    <div className="max-w-[700px] mx-auto space-y-5">
       {/* Timeline */}
-      <div className="flex items-center gap-3">
-        <span className="text-xs text-muted-foreground font-mono w-12">
+      <div className="flex items-center gap-4">
+        <span className="text-sm text-muted-foreground font-mono w-14 tabular-nums">
           {formatDuration(currentTime)}
         </span>
-        <Slider
-          value={[progress]}
-          min={0}
-          max={100}
-          step={0.1}
-          onValueChange={([value]) => onSeek(value)}
-          className="flex-1"
-        />
-        <span className="text-xs text-muted-foreground font-mono w-12 text-right">
+        <div className="flex-1">
+          <Slider
+            value={[progress]}
+            min={0}
+            max={100}
+            step={0.1}
+            onValueChange={([value]) => onSeek(value)}
+          />
+        </div>
+        <span className="text-sm text-muted-foreground font-mono w-14 text-right tabular-nums">
           {formatDuration(totalTime)}
         </span>
       </div>
 
       {/* Controls */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1">
+      <div className="flex items-center justify-center gap-3">
+        {/* Playback controls */}
+        <div className="flex items-center gap-1 bg-secondary rounded-xl p-1.5">
           <Button
             variant="ghost"
             size="icon"
             onClick={onSeekToStart}
-            className="h-8 w-8"
+            className="h-9 w-9 text-muted-foreground hover:text-foreground"
           >
             <ChevronsLeft className="h-4 w-4" />
           </Button>
@@ -76,7 +78,7 @@ export function ReplayControls({
             variant="ghost"
             size="icon"
             onClick={onSkipBackward}
-            className="h-8 w-8"
+            className="h-9 w-9 text-muted-foreground hover:text-foreground"
           >
             <SkipBack className="h-4 w-4" />
           </Button>
@@ -84,7 +86,7 @@ export function ReplayControls({
             variant="default"
             size="icon"
             onClick={onTogglePlay}
-            className="h-10 w-10"
+            className="h-12 w-12 rounded-full mx-1"
           >
             {isPlaying ? (
               <Pause className="h-5 w-5" />
@@ -96,7 +98,7 @@ export function ReplayControls({
             variant="ghost"
             size="icon"
             onClick={onSkipForward}
-            className="h-8 w-8"
+            className="h-9 w-9 text-muted-foreground hover:text-foreground"
           >
             <SkipForward className="h-4 w-4" />
           </Button>
@@ -104,27 +106,27 @@ export function ReplayControls({
             variant="ghost"
             size="icon"
             onClick={onSeekToEnd}
-            className="h-8 w-8"
+            className="h-9 w-9 text-muted-foreground hover:text-foreground"
           >
             <ChevronsRight className="h-4 w-4" />
           </Button>
         </div>
 
         {/* Speed selector */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center bg-secondary rounded-xl p-1.5">
           {SPEED_OPTIONS.map((speed) => (
-            <Button
+            <button
               key={speed}
-              variant={playbackSpeed === speed ? 'secondary' : 'ghost'}
-              size="sm"
               onClick={() => onSpeedChange(speed)}
               className={cn(
-                'h-7 px-2 text-xs',
-                playbackSpeed === speed && 'bg-primary text-primary-foreground'
+                'h-9 px-3 text-sm font-medium rounded-lg transition-all duration-200',
+                playbackSpeed === speed
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-card'
               )}
             >
               {speed}x
-            </Button>
+            </button>
           ))}
         </div>
       </div>
