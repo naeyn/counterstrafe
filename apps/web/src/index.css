@@ -225,3 +225,19 @@
   .flash-effect { fill: rgba(255, 255, 255, 0.9); }
   .molotov-effect { fill: rgba(255, 100, 0, 0.5); }
 }
+
+/* Parsing progress animation */
+@keyframes parsing-shimmer {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translateX(0%);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 0.5;
+  }
+}

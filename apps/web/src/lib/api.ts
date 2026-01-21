@@ -4,6 +4,12 @@ import type {
   DemoListResponse,
   UploadResponse,
   ParsedDemoResponse,
+  ReviewFlag,
+  ReviewReply,
+  ReviewFlagsResponse,
+  CreateReviewFlagInput,
+  UpdateReviewFlagInput,
+  CreateReviewReplyInput,
 } from '@counterstrafe/shared';
 
 const API_BASE = '/api';
@@ -89,4 +95,57 @@ export async function reparseDemo(id: string): Promise<void> {
   await fetchApi<{ status: string }>(`/demos/${id}/reparse`, {
     method: 'POST',
   });
+}
+
+// Review Flags API
+
+export async function getReviewFlags(
+  demoId: string,
+  status?: string
+): Promise<ReviewFlagsResponse> {
+  const params = status ? `?status=${status}` : '';
+  return fetchApi<ReviewFlagsResponse>(`/demos/${demoId}/review-flags${params}`);
+}
+
+export async function createReviewFlag(
+  demoId: string,
+  input: CreateReviewFlagInput
+): Promise<ReviewFlag> {
+  return fetchApi<ReviewFlag>(`/demos/${demoId}/review-flags`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function updateReviewFlag(
+  flagId: string,
+  input: UpdateReviewFlagInput
+): Promise<ReviewFlag> {
+  return fetchApi<ReviewFlag>(`/review-flags/${flagId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteReviewFlag(flagId: string): Promise<void> {
+  await fetchApi<{ deleted: boolean }>(`/review-flags/${flagId}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function createReviewReply(
+  flagId: string,
+  input: CreateReviewReplyInput
+): Promise<ReviewReply> {
+  return fetchApi<ReviewReply>(`/review-flags/${flagId}/replies`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function getReviewReplies(flagId: string): Promise<ReviewReply[]> {
+  return fetchApi<ReviewReply[]>(`/review-flags/${flagId}/replies`);
 }

@@ -25,16 +25,19 @@ import type { MapZone } from '@counterstrafe/shared';
 
 // Constants for role detection
 const TICK_RATE = 64;
-const LURK_DISTANCE_THRESHOLD = 1500; // Game units
-const EARLY_ROUND_TICKS = 10 * TICK_RATE; // First 10 seconds
+const LURK_DISTANCE_THRESHOLD = 800; // Game units - lowered for better detection
+const EARLY_ROUND_TICKS = 15 * TICK_RATE; // First 15 seconds (more time to reach site)
 const OVER_STACK_THRESHOLD = 3; // Players in same zone
 const TRADE_WINDOW_TICKS = 5 * TICK_RATE; // 5 seconds for trade
+const ANCHOR_TIME_THRESHOLD = 3; // Lowered from 5 for better anchor detection
 
 /**
  * Analyze player roles and spacing across all rounds
  */
 export function analyzeRoles(parsed: ParsedDemo, demoId: string): RoleAnalysis {
   const zones = getMapZones(parsed.metadata.mapName);
+
+  console.log(`[ROLES] Map: ${parsed.metadata.mapName}, Zones loaded: ${zones ? zones.length : 'null'}`);
 
   const roundRoles: RoundRoleData[] = parsed.rounds.map((round) => ({
     roundNumber: round.roundNumber,
@@ -88,6 +91,10 @@ function assignRoles(
       continue;
     }
 
+    // Use the team from tick data for this round (not starting team from parsed.players)
+    // This correctly handles halftime side swap
+    const roundTeam = playerTicks[0].team;
+
     const evidence = buildRoleEvidence(
       player.steamId,
       round,
@@ -100,7 +107,7 @@ function assignRoles(
 
     const { role, confidence } = determineRole(
       player.steamId,
-      player.team,
+      roundTeam,
       evidence,
       attackingSide
     );
@@ -109,7 +116,7 @@ function assignRoles(
       roundNumber: round.roundNumber,
       steamId: player.steamId,
       playerName: player.name,
-      team: player.team,
+      team: roundTeam,
       role,
       confidence,
       evidence,
@@ -290,12 +297,20 @@ function countUtilityUsed(steamId: string, round: ParsedRound): number {
  * Determine player role based on evidence
  */
 function determineRole(
-  _steamId: string,
+  steamId: string,
   team: Team,
   evidence: RoleEvidence,
   attackingSide: Team
 ): { role: PlayerRole; confidence: number } {
   const isAttacking = team === attackingSide;
+
+  // Debug logging for first few calls
+  if (Math.random() < 0.05) { // Log ~5% of calls to avoid spam
+    console.log(`[ROLES] Player ${steamId.slice(-6)}: team=${team}, attacking=${isAttacking}, ` +
+      `hasAwp=${evidence.hasAwp}, firstContact=${evidence.firstContact}, firstKill=${evidence.firstKill}, ` +
+      `firstDeath=${evidence.firstDeath}, timeInSite=${evidence.timeInSiteZone}, ` +
+      `avgDist=${evidence.avgDistanceFromTeam?.toFixed(0)}, isolated=${evidence.isolatedTime}`);
+  }
 
   // AWPer detection (highest priority if has AWP)
   if (evidence.hasAwp) {
@@ -313,20 +328,30 @@ function determineRole(
   }
 
   // Anchor detection (for defenders)
-  if (!isAttacking && (evidence.timeInSiteZone ?? 0) > 5) {
+  if (!isAttacking && (evidence.timeInSiteZone ?? 0) > ANCHOR_TIME_THRESHOLD) {
     return { role: 'anchor', confidence: 0.75 };
   }
 
-  // Lurk detection
+  // Lurk detection - player far from team or isolated
   if (
     (evidence.avgDistanceFromTeam ?? 0) > LURK_DISTANCE_THRESHOLD ||
-    (evidence.isolatedTime ?? 0) > 5
+    (evidence.isolatedTime ?? 0) > 3
   ) {
     return { role: 'lurk', confidence: 0.7 };
   }
 
-  // Support is the default
-  return { role: 'support', confidence: 0.5 };
+  // Secondary entry detection - high trade attempts means aggressive play
+  if (isAttacking && (evidence.tradeAttempts ?? 0) >= 1) {
+    return { role: 'entry', confidence: 0.6 };
+  }
+
+  // Support detection - high utility usage indicates support role
+  if ((evidence.utilityUsed ?? 0) >= 2) {
+    return { role: 'support', confidence: 0.65 };
+  }
+
+  // Support is the default (but with lower confidence)
+  return { role: 'support', confidence: 0.4 };
 }
 
 /**

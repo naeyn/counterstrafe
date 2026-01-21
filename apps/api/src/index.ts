@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import { initializeDatabase } from './db/schema.js';
 import { demoRoutes } from './routes/demos.js';
+import { reviewRoutes } from './routes/reviews.js';
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT) : 3001;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -30,6 +31,7 @@ async function main() {
 
   // Register routes
   await app.register(demoRoutes, { prefix: '/api' });
+  await app.register(reviewRoutes, { prefix: '/api' });
 
   // Health check
   app.get('/health', async () => {

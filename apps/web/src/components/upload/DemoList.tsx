@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { Play, Trash2, RefreshCw, Clock, MapPin, Upload } from 'lucide-react';
+import { Play, Trash2, RefreshCw, Clock, MapPin, Upload, Loader2 } from 'lucide-react';
+import { useState, useEffect } from 'react';
 import type { Demo } from '@counterstrafe/shared';
 import { cn, formatDuration, formatDate, getMapDisplayName } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -9,9 +10,10 @@ interface DemoListProps {
   demos: Demo[];
   onDelete?: (id: string) => void;
   onReparse?: (id: string) => void;
+  reparsingId?: string | null;
 }
 
-export function DemoList({ demos, onDelete, onReparse }: DemoListProps) {
+export function DemoList({ demos, onDelete, onReparse, reparsingId }: DemoListProps) {
   if (demos.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-32 text-center">
@@ -34,6 +36,7 @@ export function DemoList({ demos, onDelete, onReparse }: DemoListProps) {
           demo={demo}
           onDelete={onDelete}
           onReparse={onReparse}
+          isReparsing={reparsingId === demo.id}
         />
       ))}
     </div>
@@ -44,9 +47,10 @@ interface DemoCardProps {
   demo: Demo;
   onDelete?: (id: string) => void;
   onReparse?: (id: string) => void;
+  isReparsing?: boolean;
 }
 
-function DemoCard({ demo, onDelete, onReparse }: DemoCardProps) {
+function DemoCard({ demo, onDelete, onReparse, isReparsing }: DemoCardProps) {
   const statusConfig = {
     uploaded: { variant: 'secondary' as const, label: 'Uploaded' },
     parsing: { variant: 'warning' as const, label: 'Parsing' },
@@ -54,9 +58,11 @@ function DemoCard({ demo, onDelete, onReparse }: DemoCardProps) {
     error: { variant: 'destructive' as const, label: 'Error' },
   };
 
-  const status = statusConfig[demo.status];
-  const isReady = demo.status === 'ready';
-  const isParsing = demo.status === 'parsing';
+  // Show parsing state immediately when reparse is triggered
+  const effectiveStatus = isReparsing ? 'parsing' : demo.status;
+  const status = statusConfig[effectiveStatus];
+  const isReady = effectiveStatus === 'ready';
+  const isParsing = effectiveStatus === 'parsing';
 
   return (
     <div className="group card-premium">
@@ -93,6 +99,11 @@ function DemoCard({ demo, onDelete, onReparse }: DemoCardProps) {
             <span className="text-xs">{formatDate(demo.uploadedAt)}</span>
           </div>
         </div>
+
+        {/* Parsing progress indicator */}
+        {isParsing && (
+          <ParsingProgress />
+        )}
 
         {/* Error message */}
         {demo.status === 'error' && demo.errorMessage && (
@@ -158,6 +169,50 @@ function DemoCard({ demo, onDelete, onReparse }: DemoCardProps) {
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+const PARSING_MESSAGES = [
+  'Reading demo file...',
+  'Extracting player data...',
+  'Processing round events...',
+  'Analyzing tick data...',
+  'Building replay data...',
+  'Almost done...',
+];
+
+function ParsingProgress() {
+  const [messageIndex, setMessageIndex] = useState(0);
+  const [dots, setDots] = useState('');
+
+  useEffect(() => {
+    const messageInterval = setInterval(() => {
+      setMessageIndex((prev) => (prev + 1) % PARSING_MESSAGES.length);
+    }, 3000);
+
+    const dotsInterval = setInterval(() => {
+      setDots((prev) => (prev.length >= 3 ? '' : prev + '.'));
+    }, 500);
+
+    return () => {
+      clearInterval(messageInterval);
+      clearInterval(dotsInterval);
+    };
+  }, []);
+
+  return (
+    <div className="mb-4 p-3 rounded-lg bg-primary/5 border border-primary/20">
+      <div className="flex items-center gap-3 mb-2">
+        <Loader2 className="h-4 w-4 text-primary animate-spin" />
+        <span className="text-sm font-medium text-primary">
+          {PARSING_MESSAGES[messageIndex]}{dots}
+        </span>
+      </div>
+      {/* Animated progress bar */}
+      <div className="h-1.5 bg-primary/10 rounded-full overflow-hidden">
+        <div className="h-full bg-primary rounded-full w-full animate-[parsing-shimmer_1.5s_ease-in-out_infinite]" />
       </div>
     </div>
   );

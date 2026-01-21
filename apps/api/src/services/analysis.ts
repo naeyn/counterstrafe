@@ -106,13 +106,22 @@ function calculatePlayerStats(parsed: ParsedDemo): PlayerStats[] {
     let isFirstKill = true;
     const killOrder: { attacker: string; victim: string; tick: number }[] = [];
 
-    // Process damage events first
+    // Process damage events first - exclude friendly fire and track utility damage
     for (const event of round.events) {
       if (event.data.type === 'player_hurt') {
         const hurt = event.data as PlayerHurtEvent;
         const attackerStats = statsMap.get(hurt.attacker);
         if (attackerStats && hurt.attacker !== hurt.victim) {
-          attackerStats.damageDealt += hurt.damage;
+          // Only count damage to enemies (not teammates)
+          if (!areTeammates(hurt.attacker, hurt.victim, round.roundNumber, parsed)) {
+            attackerStats.damageDealt += hurt.damage;
+
+            // Track utility damage (HE grenades and molotovs/incendiaries)
+            if (hurt.weapon === 'hegrenade' || hurt.weapon === 'inferno' ||
+                hurt.weapon === 'molotov' || hurt.weapon === 'incgrenade') {
+              attackerStats.utilityDamage += hurt.damage;
+            }
+          }
         }
       }
     }
@@ -154,6 +163,19 @@ function calculatePlayerStats(parsed: ParsedDemo): PlayerStats[] {
           kastRounds.get(kill.attacker)?.add(round.roundNumber);
         }
 
+        // Handle assists (including flash assists)
+        if (kill.assister) {
+          const assisterStats = statsMap.get(kill.assister);
+          if (assisterStats) {
+            assisterStats.assists++;
+            if (kill.assistedFlash) {
+              assisterStats.flashAssists++;
+            }
+            // KAST - A (got an assist)
+            kastRounds.get(kill.assister)?.add(round.roundNumber);
+          }
+        }
+
         if (victimStats) {
           victimStats.deaths++;
           roundDeaths.add(kill.victim);
@@ -183,24 +205,26 @@ function calculatePlayerStats(parsed: ParsedDemo): PlayerStats[] {
       }
     }
 
-    // Calculate trades (T in KAST) - kill within 5 seconds of teammate death
-    const tradedDeaths = new Set<string>();
+    // Calculate trades (T in KAST) - teammate kills the killer within 5 seconds
     for (let i = 0; i < killOrder.length; i++) {
       const death = killOrder[i];
-      // Check if this death was traded
+      // Check if this death was traded (a teammate killed the killer)
       for (let j = i + 1; j < killOrder.length; j++) {
         const nextKill = killOrder[j];
         // Within ~5 seconds (320 ticks at 64 tick)
         if (nextKill.tick - death.tick <= 320) {
-          // Check if the killer of the trader is the victim's teammate
-          const victimStats = statsMap.get(death.victim);
-          const traderStats = statsMap.get(nextKill.attacker);
-          if (victimStats && traderStats && victimStats.startTeam === traderStats.startTeam) {
-            tradedDeaths.add(death.victim);
+          // Trade requires: a teammate of the victim kills the original killer
+          const isTraderTeammate = areTeammates(death.victim, nextKill.attacker, round.roundNumber, parsed);
+          const tradedTheKiller = nextKill.victim === death.attacker;
+
+          if (isTraderTeammate && tradedTheKiller) {
             // KAST - T (was traded)
             kastRounds.get(death.victim)?.add(round.roundNumber);
             break;
           }
+        } else {
+          // Past 5 second window, stop looking
+          break;
         }
       }
     }
@@ -212,58 +236,47 @@ function calculatePlayerStats(parsed: ParsedDemo): PlayerStats[] {
       }
     }
 
-    // Calculate clutch situations
-    const ctAlive = new Set<string>();
-    const tAlive = new Set<string>();
+    // Detect clutch situations (1vX) and track win/loss - only count once per round
+    // A clutch situation is when a player is alone vs 1+ enemies
+    let clutchPlayer: string | null = null;
+    let clutchEnemyCount = 0;
 
-    // Get alive players at round end from last tick
-    if (round.ticks.length > 0) {
-      const lastTick = round.ticks[round.ticks.length - 1];
-      for (const player of lastTick.players) {
-        if (player.isAlive) {
-          if (player.team === 'CT') {
-            ctAlive.add(player.steamId);
-          } else {
-            tAlive.add(player.steamId);
+    for (const event of round.events) {
+      if (event.data.type === 'kill') {
+        const kill = event.data as KillEvent;
+
+        // Check alive count at this tick using current team (not startTeam)
+        const tickData = round.ticks.find(t => t.tick >= event.tick);
+        if (tickData && !clutchPlayer) {
+          // Get attacker's current team for this round
+          const attackerCurrentTeam = getPlayerCurrentTeam(kill.attacker, round.roundNumber, parsed);
+          if (attackerCurrentTeam) {
+            const teammatesAlive = tickData.players.filter(
+              p => p.isAlive && p.team === attackerCurrentTeam
+            ).length;
+            const enemiesAlive = tickData.players.filter(
+              p => p.isAlive && p.team !== attackerCurrentTeam
+            ).length;
+
+            // 1vX situation detected - record it (only once per round)
+            if (teammatesAlive === 1 && enemiesAlive >= 1) {
+              clutchPlayer = kill.attacker;
+              clutchEnemyCount = enemiesAlive;
+            }
           }
         }
       }
     }
 
-    // Detect 1vX clutch situations
-    for (const event of round.events) {
-      if (event.data.type === 'kill') {
-        const kill = event.data as KillEvent;
-
-        // Check alive count at this tick
-        const tickData = round.ticks.find(t => t.tick >= event.tick);
-        if (tickData) {
-          const attackerTeam = statsMap.get(kill.attacker)?.startTeam;
-          if (attackerTeam) {
-            const teammatesAlive = tickData.players.filter(
-              p => p.isAlive && getPlayerStartTeam(p.steamId, parsed) === attackerTeam
-            ).length;
-            const enemiesAlive = tickData.players.filter(
-              p => p.isAlive && getPlayerStartTeam(p.steamId, parsed) !== attackerTeam
-            ).length;
-
-            // 1vX situation
-            if (teammatesAlive === 1 && enemiesAlive >= 1) {
-              const attackerStats = statsMap.get(kill.attacker);
-              if (attackerStats) {
-                // Check if they won the round
-                const winningTeam = round.winner;
-                const isSecondHalf = round.roundNumber > 12;
-                const attackerCurrentTeam = isSecondHalf
-                  ? (attackerTeam === 'CT' ? 'T' : 'CT')
-                  : attackerTeam;
-
-                if (winningTeam === attackerCurrentTeam) {
-                  attackerStats.clutchesWon++;
-                }
-              }
-            }
-          }
+    // If a clutch situation occurred, check if the player won or lost
+    if (clutchPlayer && clutchEnemyCount >= 1) {
+      const clutcherStats = statsMap.get(clutchPlayer);
+      if (clutcherStats) {
+        const clutcherCurrentTeam = getPlayerCurrentTeam(clutchPlayer, round.roundNumber, parsed);
+        if (clutcherCurrentTeam === round.winner) {
+          clutcherStats.clutchesWon++;
+        } else {
+          clutcherStats.clutchesLost++;
         }
       }
     }
@@ -309,6 +322,29 @@ function calculatePlayerStats(parsed: ParsedDemo): PlayerStats[] {
 function getPlayerStartTeam(steamId: string, parsed: ParsedDemo): Team | null {
   const player = parsed.players.find(p => p.steamId === steamId);
   return player?.startTeam || null;
+}
+
+/**
+ * Get a player's current team for a given round (accounts for side swap at halftime)
+ */
+function getPlayerCurrentTeam(steamId: string, roundNumber: number, parsed: ParsedDemo): Team | null {
+  const startTeam = getPlayerStartTeam(steamId, parsed);
+  if (!startTeam) return null;
+
+  const isSecondHalf = roundNumber > 12;
+  if (isSecondHalf) {
+    return startTeam === 'CT' ? 'T' : 'CT';
+  }
+  return startTeam;
+}
+
+/**
+ * Check if two players are on the same team in a given round
+ */
+function areTeammates(steamId1: string, steamId2: string, roundNumber: number, parsed: ParsedDemo): boolean {
+  const team1 = getPlayerCurrentTeam(steamId1, roundNumber, parsed);
+  const team2 = getPlayerCurrentTeam(steamId2, roundNumber, parsed);
+  return team1 !== null && team1 === team2;
 }
 
 /**
@@ -543,6 +579,12 @@ function calculateTeamStats(parsed: ParsedDemo, playerStats: PlayerStats[]): {
   let ctRoundsWon = 0;
   let tRoundsWon = 0;
 
+  // Count bomb plants and defuses by starting team
+  let ctStarterPlants = 0;
+  let ctStarterDefuses = 0;
+  let tStarterPlants = 0;
+  let tStarterDefuses = 0;
+
   for (const round of parsed.rounds) {
     const isSecondHalf = round.roundNumber > 12;
     if (isSecondHalf) {
@@ -552,6 +594,25 @@ function calculateTeamStats(parsed: ParsedDemo, playerStats: PlayerStats[]): {
     } else {
       if (round.winner === 'CT') ctRoundsWon++;
       else tRoundsWon++;
+    }
+
+    // Count bomb events
+    for (const event of round.events) {
+      if (event.data.type === 'bomb_planted') {
+        const bomb = event.data as BombEvent;
+        if (bomb.player) {
+          const planterStartTeam = getPlayerStartTeam(bomb.player, parsed);
+          if (planterStartTeam === 'CT') ctStarterPlants++;
+          else if (planterStartTeam === 'T') tStarterPlants++;
+        }
+      } else if (event.data.type === 'bomb_defused') {
+        const bomb = event.data as BombEvent;
+        if (bomb.player) {
+          const defuserStartTeam = getPlayerStartTeam(bomb.player, parsed);
+          if (defuserStartTeam === 'CT') ctStarterDefuses++;
+          else if (defuserStartTeam === 'T') tStarterDefuses++;
+        }
+      }
     }
   }
 
@@ -569,8 +630,8 @@ function calculateTeamStats(parsed: ParsedDemo, playerStats: PlayerStats[]): {
       roundsLost: tRoundsWon,
       kills: ctKills,
       deaths: ctDeaths,
-      bombPlants: 0, // Would need bomb events
-      bombDefuses: 0,
+      bombPlants: ctStarterPlants,
+      bombDefuses: ctStarterDefuses,
       avgEquipmentValue: Math.round(ctAvgEquip),
     },
     t: {
@@ -578,8 +639,8 @@ function calculateTeamStats(parsed: ParsedDemo, playerStats: PlayerStats[]): {
       roundsLost: ctRoundsWon,
       kills: tKills,
       deaths: tDeaths,
-      bombPlants: 0,
-      bombDefuses: 0,
+      bombPlants: tStarterPlants,
+      bombDefuses: tStarterDefuses,
       avgEquipmentValue: Math.round(tAvgEquip),
     },
   };
@@ -679,14 +740,8 @@ function calculateUtilityStats(parsed: ParsedDemo): Record<string, UtilityStats>
         const blind = event.data as PlayerBlindEvent;
         const attackerStats = stats[blind.attacker];
         if (attackerStats) {
-          const attackerTeam = getPlayerStartTeam(blind.attacker, parsed);
-          const victimTeam = getPlayerStartTeam(blind.victim, parsed);
-
-          // Account for side swap in second half
-          const isSecondHalf = round.roundNumber > 12;
-          const sameTeam = isSecondHalf
-            ? attackerTeam !== victimTeam // Teams swapped
-            : attackerTeam === victimTeam;
+          // Use areTeammates helper which handles side swap correctly
+          const sameTeam = areTeammates(blind.attacker, blind.victim, round.roundNumber, parsed);
 
           if (sameTeam) {
             attackerStats.teammatesFlashed++;
@@ -730,13 +785,8 @@ function extractGrenadePositions(parsed: ParsedDemo): GrenadePosition[] {
     for (const event of round.events) {
       if (event.data.type === 'player_blind') {
         const blind = event.data as PlayerBlindEvent;
-        const attackerTeam = getPlayerStartTeam(blind.attacker, parsed);
-        const victimTeam = getPlayerStartTeam(blind.victim, parsed);
-
-        const isSecondHalf = round.roundNumber > 12;
-        const sameTeam = isSecondHalf
-          ? attackerTeam !== victimTeam
-          : attackerTeam === victimTeam;
+        // Use areTeammates helper which handles side swap correctly
+        const sameTeam = areTeammates(blind.attacker, blind.victim, round.roundNumber, parsed);
 
         // Group blinds within 8 ticks (same flash)
         const nearbyTick = Array.from(flashBlindsByTick.keys()).find(
@@ -761,7 +811,8 @@ function extractGrenadePositions(parsed: ParsedDemo): GrenadePosition[] {
     for (const event of round.events) {
       if (event.data.type === 'grenade_detonate') {
         const nade = event.data as GrenadeDetonateEvent;
-        const throwerTeam = getPlayerStartTeam(nade.thrower, parsed);
+        // Use current team for this round (accounts for side swap)
+        const throwerTeam = getPlayerCurrentTeam(nade.thrower, round.roundNumber, parsed);
 
         const position: GrenadePosition = {
           x: nade.position.x,
@@ -813,8 +864,9 @@ function extractOpeningDuels(parsed: ParsedDemo): OpeningDuel[] {
     const killerState = tickData?.players.find((p) => p.steamId === kill.attacker);
     const victimState = tickData?.players.find((p) => p.steamId === kill.victim);
 
-    const killerTeam = getPlayerStartTeam(kill.attacker, parsed);
-    const victimTeam = getPlayerStartTeam(kill.victim, parsed);
+    // Use current team for this round (accounts for side swap)
+    const killerTeam = getPlayerCurrentTeam(kill.attacker, round.roundNumber, parsed);
+    const victimTeam = getPlayerCurrentTeam(kill.victim, round.roundNumber, parsed);
 
     duels.push({
       round: round.roundNumber,

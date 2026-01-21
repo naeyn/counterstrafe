@@ -5,14 +5,20 @@ interface EconomyGraphProps {
   economies: RoundEconomy[];
   currentRound?: number;
   onRoundClick?: (round: number) => void;
+  ctTeamName?: string;
+  tTeamName?: string;
 }
 
-export function EconomyGraph({ economies, currentRound, onRoundClick }: EconomyGraphProps) {
+export function EconomyGraph({ economies, currentRound, onRoundClick, ctTeamName, tTeamName }: EconomyGraphProps) {
   const maxValue = useMemo(() => {
     return Math.max(
       ...economies.map(e => Math.max(e.ctTeamValue, e.tTeamValue))
     );
   }, [economies]);
+
+  // Team that started CT plays T side after round 12 (halftime)
+  const team1Name = ctTeamName || 'Team 1';
+  const team2Name = tTeamName || 'Team 2';
 
   return (
     <div className="bg-neutral-900 rounded-lg p-4">
@@ -27,19 +33,23 @@ export function EconomyGraph({ economies, currentRound, onRoundClick }: EconomyG
             isActive={currentRound === economy.roundNumber}
             isHalftime={economy.roundNumber === 12}
             onClick={() => onRoundClick?.(economy.roundNumber)}
+            team1Name={team1Name}
+            team2Name={team2Name}
           />
         ))}
       </div>
 
-      {/* Legend */}
+      {/* Legend - shows actual teams, not sides */}
       <div className="flex justify-center gap-6 mt-4 text-xs">
         <div className="flex items-center gap-2">
-          <div className="w-3 h-3 bg-blue-500 rounded" />
-          <span className="text-neutral-400">CT Side</span>
+          <div className="w-3 h-3 bg-ct rounded" />
+          <span className="text-neutral-400">{team1Name}</span>
+          <span className="text-neutral-500 text-[10px]">(CT start)</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-3 h-3 bg-yellow-500 rounded" />
-          <span className="text-neutral-400">T Side</span>
+          <div className="w-3 h-3 bg-t rounded" />
+          <span className="text-neutral-400">{team2Name}</span>
+          <span className="text-neutral-500 text-[10px]">(T start)</span>
         </div>
       </div>
 
@@ -65,11 +75,21 @@ interface RoundBarProps {
   isActive: boolean;
   isHalftime: boolean;
   onClick: () => void;
+  team1Name: string;
+  team2Name: string;
 }
 
-function RoundBar({ economy, maxValue, isActive, isHalftime, onClick }: RoundBarProps) {
-  const ctHeight = (economy.ctTeamValue / maxValue) * 100;
-  const tHeight = (economy.tTeamValue / maxValue) * 100;
+function RoundBar({ economy, maxValue, isActive, isHalftime, onClick, team1Name, team2Name }: RoundBarProps) {
+  // After halftime (round 13+), teams swap sides
+  // CT side value is Team 1 in rounds 1-12, Team 2 in rounds 13+
+  const isSecondHalf = economy.roundNumber > 12;
+
+  // Get values mapped to actual teams (not sides)
+  const team1Value = isSecondHalf ? economy.tTeamValue : economy.ctTeamValue;
+  const team2Value = isSecondHalf ? economy.ctTeamValue : economy.tTeamValue;
+
+  const team1Height = (team1Value / maxValue) * 100;
+  const team2Height = (team2Value / maxValue) * 100;
 
   return (
     <div
@@ -81,17 +101,17 @@ function RoundBar({ economy, maxValue, isActive, isHalftime, onClick }: RoundBar
       <div className="flex gap-0.5 items-end h-full w-full">
         <div
           className={`flex-1 rounded-t transition-all ${
-            isActive ? 'bg-blue-400' : 'bg-blue-500/70'
+            isActive ? 'bg-ct' : 'bg-ct/70'
           }`}
-          style={{ height: `${ctHeight}%` }}
-          title={`CT: $${economy.ctTeamValue.toLocaleString()}`}
+          style={{ height: `${team1Height}%` }}
+          title={`${team1Name}: $${team1Value.toLocaleString()}`}
         />
         <div
           className={`flex-1 rounded-t transition-all ${
-            isActive ? 'bg-yellow-400' : 'bg-yellow-500/70'
+            isActive ? 'bg-t' : 'bg-t/70'
           }`}
-          style={{ height: `${tHeight}%` }}
-          title={`T: $${economy.tTeamValue.toLocaleString()}`}
+          style={{ height: `${team2Height}%` }}
+          title={`${team2Name}: $${team2Value.toLocaleString()}`}
         />
       </div>
       <span

@@ -7,6 +7,8 @@ interface FlashEffectivenessPanelProps {
   utilityStats: Record<string, UtilityStats>;
   players: PlayerStats[];
   onSeek?: (round: number, tickIndex: number) => void;
+  ctTeamName?: string;
+  tTeamName?: string;
 }
 
 interface FlashQuality {
@@ -21,7 +23,11 @@ export function FlashEffectivenessPanel({
   utilityStats,
   players,
   onSeek,
+  ctTeamName,
+  tTeamName,
 }: FlashEffectivenessPanelProps) {
+  const team1Name = ctTeamName || 'Team 1';
+  const team2Name = tTeamName || 'Team 2';
   // Filter to only flashbangs
   const flashes = useMemo(() => {
     return grenadePositions.filter((g) => g.grenadeType === 'flashbang');
@@ -102,8 +108,8 @@ export function FlashEffectivenessPanel({
 
       {/* Team Flash Quality Charts */}
       <div className="grid grid-cols-2 gap-6">
-        <TeamFlashChart team="CT" quality={teamFlashQuality.ct} total={totalCTFlashes} />
-        <TeamFlashChart team="T" quality={teamFlashQuality.t} total={totalTFlashes} />
+        <TeamFlashChart team="CT" quality={teamFlashQuality.ct} total={totalCTFlashes} teamName={team1Name} />
+        <TeamFlashChart team="T" quality={teamFlashQuality.t} total={totalTFlashes} teamName={team2Name} />
       </div>
 
       {/* Player Rankings */}
@@ -211,14 +217,17 @@ interface TeamFlashChartProps {
   team: Team;
   quality: FlashQuality;
   total: number;
+  teamName?: string;
 }
 
-function TeamFlashChart({ team, quality, total }: TeamFlashChartProps) {
+function TeamFlashChart({ team, quality, total, teamName }: TeamFlashChartProps) {
+  const displayName = teamName || team;
+
   if (total === 0) {
     return (
       <div className={cn('p-4 rounded-lg', team === 'CT' ? 'bg-ct/5' : 'bg-t/5')}>
         <div className={cn('text-sm font-semibold mb-2', team === 'CT' ? 'text-ct' : 'text-t')}>
-          {team} Flashes
+          {displayName}
         </div>
         <div className="text-muted-foreground text-sm">No flashes thrown</div>
       </div>
@@ -233,7 +242,7 @@ function TeamFlashChart({ team, quality, total }: TeamFlashChartProps) {
   return (
     <div className={cn('p-4 rounded-lg', team === 'CT' ? 'bg-ct/5' : 'bg-t/5')}>
       <div className={cn('text-sm font-semibold mb-3', team === 'CT' ? 'text-ct' : 'text-t')}>
-        {team} Flashes ({total})
+        {displayName} ({total})
       </div>
 
       {/* Stacked bar */}

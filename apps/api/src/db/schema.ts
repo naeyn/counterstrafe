@@ -52,6 +52,30 @@ export function initializeDatabase() {
 
     CREATE INDEX IF NOT EXISTS idx_demo_players_demo_id ON demo_players(demo_id);
     CREATE INDEX IF NOT EXISTS idx_rounds_demo_id ON rounds(demo_id);
+
+    CREATE TABLE IF NOT EXISTS review_flags (
+      id TEXT PRIMARY KEY,
+      demo_id TEXT NOT NULL REFERENCES demos(id) ON DELETE CASCADE,
+      tick INTEGER NOT NULL,
+      round_number INTEGER NOT NULL,
+      category TEXT NOT NULL CHECK (category IN ('mistake', 'good_decision', 'spacing', 'utility', 'timing', 'comms')),
+      note TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'flagged' CHECK (status IN ('flagged', 'reviewed', 'acknowledged')),
+      created_by TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS review_replies (
+      id TEXT PRIMARY KEY,
+      flag_id TEXT NOT NULL REFERENCES review_flags(id) ON DELETE CASCADE,
+      author_id TEXT,
+      body TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_review_flags_demo ON review_flags(demo_id);
+    CREATE INDEX IF NOT EXISTS idx_review_flags_status ON review_flags(status);
+    CREATE INDEX IF NOT EXISTS idx_review_replies_flag ON review_replies(flag_id);
   `);
 
   console.log('Database initialized');

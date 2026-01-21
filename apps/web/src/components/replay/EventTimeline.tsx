@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
-import type { GameEvent, ParsedRound, KillEvent, BombEvent } from '@counterstrafe/shared';
-import { Skull, Bomb, Timer, Flame } from 'lucide-react';
+import type { GameEvent, ParsedRound, KillEvent, BombEvent, ReviewFlag } from '@counterstrafe/shared';
+import { Skull, Bomb, Timer, Flame, Flag } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ReviewMarkers } from '../review/ReviewMarkers';
 
 interface EventTimelineProps {
   round: ParsedRound | undefined;
   currentTickIndex: number;
   totalTicks: number;
   onSeek: (tickIndex: number) => void;
+  reviewFlags?: ReviewFlag[];
+  onSelectFlag?: (flag: ReviewFlag) => void;
 }
 
 interface TimelineEvent {
@@ -21,6 +24,8 @@ export function EventTimeline({
   currentTickIndex,
   totalTicks,
   onSeek,
+  reviewFlags = [],
+  onSelectFlag,
 }: EventTimelineProps) {
   const [hoveredEvent, setHoveredEvent] = useState<TimelineEvent | null>(null);
 
@@ -89,6 +94,14 @@ export function EventTimeline({
           />
         ))}
 
+        {/* Review flag markers */}
+        <ReviewMarkers
+          flags={reviewFlags}
+          round={round}
+          onSeek={onSeek}
+          onSelectFlag={onSelectFlag}
+        />
+
         {/* Current position indicator */}
         <div
           className="absolute top-0 bottom-0 w-0.5 bg-primary shadow-glow z-20 transition-all duration-75"
@@ -130,6 +143,12 @@ export function EventTimeline({
           <Flame className="w-3 h-3 text-destructive" />
           <span>Explode</span>
         </div>
+        {reviewFlags.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            <Flag className="w-3 h-3 text-amber-500" />
+            <span>Review Flag</span>
+          </div>
+        )}
       </div>
     </div>
   );

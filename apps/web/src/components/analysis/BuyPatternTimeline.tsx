@@ -7,6 +7,8 @@ interface BuyPatternTimelineProps {
   economies: RoundEconomy[];
   roundWinners?: Array<{ roundNumber: number; winner: 'CT' | 'T' }>;
   onRoundClick?: (round: number) => void;
+  ctTeamName?: string;
+  tTeamName?: string;
 }
 
 const BUY_TYPE_COLORS: Record<BuyType, { bg: string; text: string; label: string }> = {
@@ -21,7 +23,11 @@ export function BuyPatternTimeline({
   economies,
   roundWinners = [],
   onRoundClick,
+  ctTeamName,
+  tTeamName,
 }: BuyPatternTimelineProps) {
+  const team1Name = ctTeamName || 'Team 1';
+  const team2Name = tTeamName || 'Team 2';
   const winnerMap = useMemo(() => {
     const map = new Map<number, 'CT' | 'T'>();
     for (const rw of roundWinners) {
@@ -69,50 +75,74 @@ export function BuyPatternTimeline({
         </div>
       </div>
 
-      {/* Timeline Grid */}
+      {/* Timeline Grid - organized by actual team, showing side per half */}
       <div className="space-y-2">
-        {/* CT Row */}
+        {/* Team 1 Row (CT start) */}
         <div className="flex items-center gap-2">
-          <div className="w-8 text-xs font-semibold text-ct shrink-0">CT</div>
+          <div className="w-24 text-xs shrink-0">
+            <span className="font-semibold text-ct">{team1Name}</span>
+          </div>
           <div className="flex gap-0.5 flex-1">
-            {economies.map((economy, index) => (
-              <RoundCell
-                key={economy.roundNumber}
-                roundNumber={economy.roundNumber}
-                buyType={economy.ctBuyType}
-                teamValue={economy.ctTeamValue}
-                won={winnerMap.get(economy.roundNumber) === 'CT'}
-                lossStreak={lossStreaks.ct[index]}
-                isHalftime={isHalftime(economy.roundNumber)}
-                onClick={() => onRoundClick?.(economy.roundNumber)}
-              />
-            ))}
+            {economies.map((economy, index) => {
+              // Team 1 plays CT side in first half, T side in second half
+              const isSecondHalf = economy.roundNumber > 12;
+              const buyType = isSecondHalf ? economy.tBuyType : economy.ctBuyType;
+              const teamValue = isSecondHalf ? economy.tTeamValue : economy.ctTeamValue;
+              const won = winnerMap.get(economy.roundNumber) === (isSecondHalf ? 'T' : 'CT');
+              const lossStreak = isSecondHalf ? lossStreaks.t[index] : lossStreaks.ct[index];
+
+              return (
+                <RoundCell
+                  key={economy.roundNumber}
+                  roundNumber={economy.roundNumber}
+                  buyType={buyType}
+                  teamValue={teamValue}
+                  won={won}
+                  lossStreak={lossStreak}
+                  isHalftime={isHalftime(economy.roundNumber)}
+                  onClick={() => onRoundClick?.(economy.roundNumber)}
+                  side={isSecondHalf ? 'T' : 'CT'}
+                />
+              );
+            })}
           </div>
         </div>
 
-        {/* T Row */}
+        {/* Team 2 Row (T start) */}
         <div className="flex items-center gap-2">
-          <div className="w-8 text-xs font-semibold text-t shrink-0">T</div>
+          <div className="w-24 text-xs shrink-0">
+            <span className="font-semibold text-t">{team2Name}</span>
+          </div>
           <div className="flex gap-0.5 flex-1">
-            {economies.map((economy, index) => (
-              <RoundCell
-                key={economy.roundNumber}
-                roundNumber={economy.roundNumber}
-                buyType={economy.tBuyType}
-                teamValue={economy.tTeamValue}
-                won={winnerMap.get(economy.roundNumber) === 'T'}
-                lossStreak={lossStreaks.t[index]}
-                isHalftime={isHalftime(economy.roundNumber)}
-                onClick={() => onRoundClick?.(economy.roundNumber)}
-              />
-            ))}
+            {economies.map((economy, index) => {
+              // Team 2 plays T side in first half, CT side in second half
+              const isSecondHalf = economy.roundNumber > 12;
+              const buyType = isSecondHalf ? economy.ctBuyType : economy.tBuyType;
+              const teamValue = isSecondHalf ? economy.ctTeamValue : economy.tTeamValue;
+              const won = winnerMap.get(economy.roundNumber) === (isSecondHalf ? 'CT' : 'T');
+              const lossStreak = isSecondHalf ? lossStreaks.ct[index] : lossStreaks.t[index];
+
+              return (
+                <RoundCell
+                  key={economy.roundNumber}
+                  roundNumber={economy.roundNumber}
+                  buyType={buyType}
+                  teamValue={teamValue}
+                  won={won}
+                  lossStreak={lossStreak}
+                  isHalftime={isHalftime(economy.roundNumber)}
+                  onClick={() => onRoundClick?.(economy.roundNumber)}
+                  side={isSecondHalf ? 'CT' : 'T'}
+                />
+              );
+            })}
           </div>
         </div>
       </div>
 
       {/* Round Numbers */}
       <div className="flex items-center gap-2">
-        <div className="w-8 shrink-0" />
+        <div className="w-24 shrink-0" />
         <div className="flex gap-0.5 flex-1">
           {economies.map((economy) => (
             <div
@@ -128,10 +158,19 @@ export function BuyPatternTimeline({
         </div>
       </div>
 
+      {/* Half indicators */}
+      <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+        <div className="w-24 shrink-0" />
+        <div className="flex-1 flex">
+          <div className="flex-1 text-center">First Half</div>
+          <div className="flex-1 text-center">Second Half</div>
+        </div>
+      </div>
+
       {/* Statistics Summary */}
       <div className="grid grid-cols-2 gap-4 pt-4 border-t border-border">
-        <TeamBuyStats economies={economies} team="CT" winnerMap={winnerMap} />
-        <TeamBuyStats economies={economies} team="T" winnerMap={winnerMap} />
+        <TeamBuyStats economies={economies} team="CT" winnerMap={winnerMap} teamName={team1Name} />
+        <TeamBuyStats economies={economies} team="T" winnerMap={winnerMap} teamName={team2Name} />
       </div>
     </div>
   );
@@ -145,6 +184,7 @@ interface RoundCellProps {
   lossStreak: number;
   isHalftime: boolean;
   onClick?: () => void;
+  side?: 'CT' | 'T';
 }
 
 function RoundCell({
@@ -155,6 +195,7 @@ function RoundCell({
   lossStreak,
   isHalftime,
   onClick,
+  side,
 }: RoundCellProps) {
   const { bg } = BUY_TYPE_COLORS[buyType];
 
@@ -168,7 +209,7 @@ function RoundCell({
         bg,
         isHalftime && 'border-r-2 border-background mr-0.5'
       )}
-      title={`Round ${roundNumber}: ${buyType.toUpperCase()} ($${teamValue.toLocaleString()}) - ${won ? 'Won' : 'Lost'}${lossStreak > 0 ? ` | Loss Bonus: ${lossStreak}` : ''}`}
+      title={`Round ${roundNumber}${side ? ` (${side} side)` : ''}: ${buyType.toUpperCase()} ($${teamValue.toLocaleString()}) - ${won ? 'Won' : 'Lost'}${lossStreak > 0 ? ` | Loss Bonus: ${lossStreak}` : ''}`}
     >
       {/* Win/Loss indicator */}
       {won ? (
@@ -184,9 +225,12 @@ interface TeamBuyStatsProps {
   economies: RoundEconomy[];
   team: 'CT' | 'T';
   winnerMap: Map<number, 'CT' | 'T'>;
+  teamName?: string;
 }
 
-function TeamBuyStats({ economies, team, winnerMap }: TeamBuyStatsProps) {
+function TeamBuyStats({ economies, team, winnerMap, teamName }: TeamBuyStatsProps) {
+  // Stats are now computed by actual team, not by side
+  // Team that started CT plays T side in second half and vice versa
   const stats = useMemo(() => {
     const buyTypeWins: Record<BuyType, { total: number; wins: number }> = {
       full: { total: 0, wins: 0 },
@@ -197,9 +241,18 @@ function TeamBuyStats({ economies, team, winnerMap }: TeamBuyStatsProps) {
     };
 
     for (const e of economies) {
-      const bt = team === 'CT' ? e.ctBuyType : e.tBuyType;
+      const isSecondHalf = e.roundNumber > 12;
+      // For CT-start team: CT side first half, T side second half
+      // For T-start team: T side first half, CT side second half
+      const bt = team === 'CT'
+        ? (isSecondHalf ? e.tBuyType : e.ctBuyType)
+        : (isSecondHalf ? e.ctBuyType : e.tBuyType);
+      const won = team === 'CT'
+        ? winnerMap.get(e.roundNumber) === (isSecondHalf ? 'T' : 'CT')
+        : winnerMap.get(e.roundNumber) === (isSecondHalf ? 'CT' : 'T');
+
       buyTypeWins[bt].total++;
-      if (winnerMap.get(e.roundNumber) === team) {
+      if (won) {
         buyTypeWins[bt].wins++;
       }
     }
@@ -208,11 +261,12 @@ function TeamBuyStats({ economies, team, winnerMap }: TeamBuyStatsProps) {
   }, [economies, team, winnerMap]);
 
   const isCT = team === 'CT';
+  const displayName = teamName || (isCT ? 'Team 1' : 'Team 2');
 
   return (
     <div className={cn('space-y-2 p-3 rounded-lg', isCT ? 'bg-ct/5' : 'bg-t/5')}>
       <div className={cn('text-xs font-semibold', isCT ? 'text-ct' : 'text-t')}>
-        {team} Buy Win Rates
+        {displayName} Buy Win Rates
       </div>
       <div className="space-y-1">
         {Object.entries(stats).map(([type, { total, wins }]) => {

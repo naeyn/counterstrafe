@@ -22,10 +22,22 @@ export function DemoLibrary() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['demos'] }),
   });
 
+  const [reparsingId, setReparsingId] = useState<string | null>(null);
+
   const reparseMutation = useMutation({
     mutationFn: reparseDemo,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['demos'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['demos'] });
+      // Clear after a short delay to let the query update
+      setTimeout(() => setReparsingId(null), 500);
+    },
+    onError: () => setReparsingId(null),
   });
+
+  const handleReparse = (id: string) => {
+    setReparsingId(id);
+    reparseMutation.mutate(id);
+  };
 
   const handleUploadComplete = () => {
     queryClient.invalidateQueries({ queryKey: ['demos'] });
@@ -91,7 +103,8 @@ export function DemoLibrary() {
           <DemoList
             demos={demos}
             onDelete={(id) => deleteMutation.mutate(id)}
-            onReparse={(id) => reparseMutation.mutate(id)}
+            onReparse={handleReparse}
+            reparsingId={reparsingId}
           />
         )}
       </div>

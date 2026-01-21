@@ -7,12 +7,16 @@ interface ClutchFinderPanelProps {
   players: PlayerStats[];
   // Future: will enable jumping to clutch replay
   _onSeekToRound?: (round: number) => void;
+  ctTeamName?: string;
+  tTeamName?: string;
 }
 
 type FilterType = 'all' | 'won' | 'lost';
 type SortType = 'total' | 'winRate' | 'won';
 
-export function ClutchFinderPanel({ players }: ClutchFinderPanelProps) {
+export function ClutchFinderPanel({ players, ctTeamName, tTeamName }: ClutchFinderPanelProps) {
+  const team1Name = ctTeamName || 'Team 1';
+  const team2Name = tTeamName || 'Team 2';
   const [filterType, setFilterType] = useState<FilterType>('all');
   const [sortBy, setSortBy] = useState<SortType>('total');
   const [teamFilter, setTeamFilter] = useState<'all' | 'ct' | 't'>('all');
@@ -137,7 +141,7 @@ export function ClutchFinderPanel({ players }: ClutchFinderPanelProps) {
       {/* Team Comparison */}
       <div className="grid grid-cols-2 gap-4">
         <div className="bg-ct/5 rounded-lg p-3">
-          <div className="text-xs font-semibold text-ct mb-2">CT Clutches</div>
+          <div className="text-xs font-semibold text-ct mb-2">{team1Name}</div>
           <div className="flex items-center justify-between">
             <span className="text-lg font-bold">
               {stats.ctWon}/{stats.ctTotal}
@@ -149,7 +153,7 @@ export function ClutchFinderPanel({ players }: ClutchFinderPanelProps) {
           <ClutchBar won={stats.ctWon} total={stats.ctTotal} team="CT" />
         </div>
         <div className="bg-t/5 rounded-lg p-3">
-          <div className="text-xs font-semibold text-t mb-2">T Clutches</div>
+          <div className="text-xs font-semibold text-t mb-2">{team2Name}</div>
           <div className="flex items-center justify-between">
             <span className="text-lg font-bold">
               {stats.tWon}/{stats.tTotal}
@@ -226,14 +230,14 @@ export function ClutchFinderPanel({ players }: ClutchFinderPanelProps) {
             onClick={() => setTeamFilter('ct')}
             className="text-ct"
           >
-            CT
+            {team1Name}
           </FilterButton>
           <FilterButton
             active={teamFilter === 't'}
             onClick={() => setTeamFilter('t')}
             className="text-t"
           >
-            T
+            {team2Name}
           </FilterButton>
         </div>
 

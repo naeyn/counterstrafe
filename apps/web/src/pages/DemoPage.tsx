@@ -1,10 +1,17 @@
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Eye, EyeOff, Maximize2, BarChart3, Play } from 'lucide-react';
-import { useState, useMemo, useRef } from 'react';
+import { ArrowLeft, Eye, EyeOff, Maximize2, BarChart3, Play, Flag, MessageSquare } from 'lucide-react';
+import { useState, useMemo, useRef, useCallback } from 'react';
 import { getParsedDemo } from '@/lib/api';
 import { useReplayState } from '@/hooks/useReplayState';
 import { useAnalysis } from '@/hooks/useAnalysis';
+import {
+  useReviewFlags,
+  useCreateReviewFlag,
+  useUpdateReviewFlag,
+  useDeleteReviewFlag,
+  useCreateReviewReply,
+} from '@/hooks/useReviewFlags';
 import { getMapDisplayName } from '@/lib/utils';
 import { getMapConfig } from '@/lib/maps';
 import { Button } from '@/components/ui/button';
@@ -16,6 +23,8 @@ import { RoundSelector } from '@/components/replay/RoundSelector';
 import { PlayerList } from '@/components/replay/PlayerList';
 import { EventFeed } from '@/components/replay/EventFeed';
 import { EventTimeline } from '@/components/replay/EventTimeline';
+import { ReviewQueuePanel, FlagCreatorDialog } from '@/components/review';
+import type { ReviewStatus, CreateReviewFlagInput } from '@counterstrafe/shared';
 import {
   PlayerStatsTable,
   EconomyGraph,
@@ -48,6 +57,8 @@ export function DemoPage() {
   const [showHealth, setShowHealth] = useState(true);
   const [smoothingEnabled, setSmoothingEnabled] = useState(true);
   const [activeTab, setActiveTab] = useState<ViewTab>('replay');
+  const [showReviewPanel, setShowReviewPanel] = useState(false);
+  const [showFlagCreator, setShowFlagCreator] = useState(false);
   const canvasRef = useRef<ReplayCanvasHandle>(null);
 
   const { data, isLoading, error } = useQuery({
@@ -58,6 +69,50 @@ export function DemoPage() {
 
   const replay = useReplayState(data?.parsed ?? null);
   const { data: analysis, isLoading: analysisLoading } = useAnalysis(id);
+
+  // Review flags hooks
+  const { data: reviewFlagsData, isLoading: reviewFlagsLoading } = useReviewFlags(id);
+  const createFlagMutation = useCreateReviewFlag(id!);
+  const updateFlagMutation = useUpdateReviewFlag(id!);
+  const deleteFlagMutation = useDeleteReviewFlag(id!);
+  const createReplyMutation = useCreateReviewReply(id!);
+
+  const reviewFlags = reviewFlagsData?.flags ?? [];
+
+  // Review callbacks
+  const handleCreateFlag = useCallback(async (input: CreateReviewFlagInput) => {
+    await createFlagMutation.mutateAsync(input);
+    setShowFlagCreator(false);
+  }, [createFlagMutation]);
+
+  const handleUpdateStatus = useCallback(async (flagId: string, status: ReviewStatus) => {
+    await updateFlagMutation.mutateAsync({ flagId, input: { status } });
+  }, [updateFlagMutation]);
+
+  const handleDeleteFlag = useCallback(async (flagId: string) => {
+    await deleteFlagMutation.mutateAsync(flagId);
+  }, [deleteFlagMutation]);
+
+  const handleAddReply = useCallback(async (flagId: string, body: string) => {
+    await createReplyMutation.mutateAsync({ flagId, input: { body } });
+  }, [createReplyMutation]);
+
+  const handleSeekToTick = useCallback((tick: number) => {
+    // Find the closest tick index in the current round
+    const roundData = replay.currentRoundData;
+    if (!roundData) return;
+
+    let closestIndex = 0;
+    let minDiff = Infinity;
+    for (let i = 0; i < roundData.ticks.length; i++) {
+      const diff = Math.abs(roundData.ticks[i].tick - tick);
+      if (diff < minDiff) {
+        minDiff = diff;
+        closestIndex = i;
+      }
+    }
+    replay.setTickIndex(closestIndex);
+  }, [replay]);
 
   if (isLoading) {
     return (
@@ -173,6 +228,30 @@ export function DemoPage() {
                   >
                     Smooth
                   </Button>
+                  <div className="w-px h-6 bg-border mx-1" />
+                  <Button
+                    variant={showReviewPanel ? 'secondary' : 'ghost'}
+                    size="sm"
+                    onClick={() => setShowReviewPanel(!showReviewPanel)}
+                    className="h-9"
+                  >
+                    <MessageSquare className="h-4 w-4 mr-2" />
+                    Review
+                    {reviewFlags.length > 0 && (
+                      <Badge variant="secondary" className="ml-2 h-5 px-1.5">
+                        {reviewFlags.length}
+                      </Badge>
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowFlagCreator(true)}
+                    className="h-9"
+                  >
+                    <Flag className="h-4 w-4 mr-2" />
+                    Flag
+                  </Button>
                 </div>
               )}
             </div>
@@ -230,6 +309,7 @@ export function DemoPage() {
                   currentTickIndex={replay.state.currentTickIndex}
                   totalTicks={replay.totalTicks}
                   onSeek={replay.setTickIndex}
+                  reviewFlags={reviewFlags}
                 />
 
                 <ReplayControls
@@ -280,6 +360,32 @@ export function DemoPage() {
                 currentTick={replay.currentTick?.tick ?? 0}
               />
             </div>
+
+            {/* Review Queue Panel */}
+            {showReviewPanel && (
+              <div className="fixed right-0 top-[140px] bottom-0 w-96 bg-card border-l border-border shadow-xl overflow-y-auto z-30">
+                <div className="p-4">
+                  <ReviewQueuePanel
+                    flags={reviewFlags}
+                    onSeekToTick={handleSeekToTick}
+                    onUpdateStatus={handleUpdateStatus}
+                    onDeleteFlag={handleDeleteFlag}
+                    onAddReply={handleAddReply}
+                    isLoading={reviewFlagsLoading}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Flag Creator Dialog */}
+            <FlagCreatorDialog
+              isOpen={showFlagCreator}
+              onClose={() => setShowFlagCreator(false)}
+              onSubmit={handleCreateFlag}
+              currentTick={replay.currentTick?.tick ?? 0}
+              currentRound={replay.state.currentRound}
+              isSubmitting={createFlagMutation.isPending}
+            />
           </>
         ) : (
           /* Analysis Tab Content */
@@ -391,12 +497,20 @@ function AnalysisView({ demoId, analysis, isLoading, mapName, ctTeamName, tTeamN
 
       {/* Economy Graph */}
       <div className="card-premium p-6">
-        <EconomyGraph economies={analysis.roundEconomies} />
+        <EconomyGraph
+          economies={analysis.roundEconomies}
+          ctTeamName={ctTeamName}
+          tTeamName={tTeamName}
+        />
       </div>
 
       {/* Buy Pattern Timeline */}
       <div className="card-premium p-6">
-        <BuyPatternTimeline economies={analysis.roundEconomies} />
+        <BuyPatternTimeline
+          economies={analysis.roundEconomies}
+          ctTeamName={ctTeamName}
+          tTeamName={tTeamName}
+        />
       </div>
 
       {/* Round Loadouts */}
@@ -424,6 +538,8 @@ function AnalysisView({ demoId, analysis, isLoading, mapName, ctTeamName, tTeamN
             grenadePositions={analysis.grenadePositions}
             utilityStats={analysis.utilityStats}
             players={analysis.playerStats}
+            ctTeamName={ctTeamName}
+            tTeamName={tTeamName}
           />
         </div>
       </div>
@@ -434,11 +550,17 @@ function AnalysisView({ demoId, analysis, isLoading, mapName, ctTeamName, tTeamN
           <OpeningDuelsPanel
             openingDuels={analysis.openingDuels}
             players={analysis.playerStats}
+            ctTeamName={ctTeamName}
+            tTeamName={tTeamName}
           />
         </div>
 
         <div className="card-premium p-6">
-          <ClutchFinderPanel players={analysis.playerStats} />
+          <ClutchFinderPanel
+            players={analysis.playerStats}
+            ctTeamName={ctTeamName}
+            tTeamName={tTeamName}
+          />
         </div>
       </div>
 

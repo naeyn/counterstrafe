@@ -10,6 +10,9 @@ export * from './roles.js';
 // Re-export decision types
 export * from './decisions.js';
 
+// Re-export review types
+export * from './reviews.js';
+
 // Demo types
 export interface Demo {
   id: string;
@@ -189,6 +192,9 @@ export interface KillEvent {
   attackerName: string;
   victim: string;
   victimName: string;
+  assister?: string; // steamId of assister (if any)
+  assisterName?: string;
+  assistedFlash?: boolean; // true if this was a flash assist
   weapon: string;
   headshot: boolean;
   penetrated: boolean;

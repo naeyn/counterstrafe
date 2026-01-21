@@ -4,9 +4,13 @@ import type { OpeningDuel, PlayerStats } from '@counterstrafe/shared';
 interface OpeningDuelsPanelProps {
   openingDuels: OpeningDuel[];
   players: PlayerStats[];
+  ctTeamName?: string;
+  tTeamName?: string;
 }
 
-export function OpeningDuelsPanel({ openingDuels, players }: OpeningDuelsPanelProps) {
+export function OpeningDuelsPanel({ openingDuels, players, ctTeamName, tTeamName }: OpeningDuelsPanelProps) {
+  const team1Name = ctTeamName || 'Team 1';
+  const team2Name = tTeamName || 'Team 2';
   // Calculate opening duel stats per player
   const playerDuelStats = useMemo(() => {
     const stats = new Map<string, { wins: number; losses: number; name: string; team: 'CT' | 'T' }>();
@@ -64,11 +68,11 @@ export function OpeningDuelsPanel({ openingDuels, players }: OpeningDuelsPanelPr
         <div className="flex items-center gap-4 text-sm">
           <span className="flex items-center gap-2">
             <span className="w-3 h-3 bg-ct rounded-full" />
-            <span className="text-ct font-medium">{teamStats.ctWins}</span>
+            <span className="text-ct font-medium">{team1Name}: {teamStats.ctWins}</span>
           </span>
           <span className="text-muted-foreground">-</span>
           <span className="flex items-center gap-2">
-            <span className="text-t font-medium">{teamStats.tWins}</span>
+            <span className="text-t font-medium">{team2Name}: {teamStats.tWins}</span>
             <span className="w-3 h-3 bg-t rounded-full" />
           </span>
         </div>

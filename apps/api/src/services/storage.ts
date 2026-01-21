@@ -1,4 +1,5 @@
 import fs from 'fs/promises';
+import fsSync from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { ParsedDemo } from '@counterstrafe/shared';
@@ -24,11 +25,30 @@ export async function saveDemoFile(
 
 export async function saveParsedDemo(
   demoId: string,
-  parsedData: unknown
+  parsedData: ParsedDemo
 ): Promise<string> {
   const demoDir = await ensureDemoDir(demoId);
   const parsedPath = path.join(demoDir, 'parsed.json');
-  await fs.writeFile(parsedPath, JSON.stringify(parsedData));
+  const stream = fsSync.createWriteStream(parsedPath, { encoding: 'utf-8' });
+  stream.write('{"metadata":');
+  stream.write(JSON.stringify(parsedData.metadata));
+  stream.write(',"players":');
+  stream.write(JSON.stringify(parsedData.players));
+  stream.write(',"rounds":[');
+  for (let i = 0; i < parsedData.rounds.length; i++) {
+    if (i > 0) {
+      stream.write(',');
+    }
+    stream.write(JSON.stringify(parsedData.rounds[i]));
+  }
+  stream.write('],"header":');
+  stream.write(JSON.stringify(parsedData.header));
+  stream.write('}');
+  await new Promise<void>((resolve, reject) => {
+    stream.on('error', reject);
+    stream.on('finish', resolve);
+    stream.end();
+  });
   return parsedPath;
 }
 
