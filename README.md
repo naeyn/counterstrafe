@@ -128,11 +128,9 @@ counterstrafe/
 │       │   └── pages/       # Page components
 │       └── public/          # Static assets (map images)
 │
-├── packages/
-│   ├── shared/              # Shared TypeScript types
-│   └── parser/              # Demo parsing wrapper
-│
-└── docs/                    # Additional documentation
+└── packages/
+    ├── shared/              # Shared TypeScript types
+    └── parser/              # Demo parsing wrapper
 ```
 
 ## API Reference
@@ -167,6 +165,8 @@ counterstrafe/
 | `POST` | `/api/demos/:id/review-flags/:flagId/replies` | Add a reply |
 
 ## Adding Map Radar Images
+
+> **Note:** Map radar images are not included in this repository due to copyright. You'll need to provide your own radar images for the 2D replay viewer to display map backgrounds.
 
 To enable the 2D map display, add radar images for each map:
 
@@ -229,8 +229,19 @@ docs: update API endpoint documentation
 
 MIT
 
+## AI-Assisted Development
+
+This project was developed with assistance from AI coding agents, specifically [Claude Code](https://claude.ai/claude-code) by Anthropic. AI assistance was used for:
+
+- Code generation and architecture decisions
+- Writing tests and documentation
+- Code review and refactoring suggestions
+
+All AI-generated code has been reviewed and validated by human developers.
+
 ## Acknowledgments
 
 - [@laihoe/demoparser2](https://github.com/LaihoE/demoparser) - Rust-based CS2 demo parser
 - [shadcn/ui](https://ui.shadcn.com/) - Beautiful component library
 - [Radix UI](https://www.radix-ui.com/) - Accessible component primitives
+- [Claude Code](https://claude.ai/claude-code) - AI coding assistant
