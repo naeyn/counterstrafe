@@ -28,10 +28,14 @@ export interface RoleEvidence {
   // Lurk indicators
   avgDistanceFromTeam?: number;
   isolatedTime?: number; // Ticks spent isolated
+  isolatedTimeEarly?: number;
+  isolatedTimeLate?: number;
   oppositeZoneTime?: number; // Time in zones opposite to team
 
   // Anchor indicators
   timeInSiteZone?: number;
+  timeInSiteZoneEarly?: number;
+  timeInSiteZoneLate?: number;
   siteZoneId?: string;
   repositions?: number; // Number of position changes
 
@@ -39,6 +43,13 @@ export interface RoleEvidence {
   hasAwp?: boolean;
   awpKills?: number;
   holdingAngles?: number;
+
+  // Phase-aware context
+  totalPhaseTicks?: number;
+  earlyPhaseTicks?: number;
+  latePhaseTicks?: number;
+  earlyRoundKills?: number;
+  lateRoundKills?: number;
 }
 
 // Role assignment for a player in a single round

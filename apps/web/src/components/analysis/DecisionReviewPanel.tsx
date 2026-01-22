@@ -127,13 +127,13 @@ export function DecisionReviewPanel({
         />
         <SummaryCard
           icon={<Shield className="w-4 h-4 text-ct" />}
-          label="CT Decision Quality"
-          value={`${decisions.summary.teamDecisionQuality.ct.toFixed(0)}/100`}
+          label={`${decisions.summary.teamDecisionQuality.CT.name} Decision Quality`}
+          value={`${decisions.summary.teamDecisionQuality.CT.quality.toFixed(0)}/100`}
         />
         <SummaryCard
           icon={<Target className="w-4 h-4 text-t" />}
-          label="T Decision Quality"
-          value={`${decisions.summary.teamDecisionQuality.t.toFixed(0)}/100`}
+          label={`${decisions.summary.teamDecisionQuality.T.name} Decision Quality`}
+          value={`${decisions.summary.teamDecisionQuality.T.quality.toFixed(0)}/100`}
         />
       </div>
 

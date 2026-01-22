@@ -83,6 +83,8 @@ export interface Decision {
   type: DecisionType;
   description: string;
   team: Team;
+  teamId?: Team;
+  teamName?: string;
 
   // Players involved in the decision
   playersInvolved: string[]; // Steam IDs
@@ -106,6 +108,9 @@ export interface DecisionOutcome {
   // Quality assessment (heuristic)
   correctDecision: boolean;
   assessmentReason: string;
+  winProbBefore?: number;
+  winProbAfter?: number;
+  winProbDelta?: number;
 
   // Impact metrics
   killsGained?: number;
@@ -173,10 +178,14 @@ export interface MidRoundAnalysis {
     >;
 
     // Team comparison
-    teamDecisionQuality: {
-      ct: number;
-      t: number;
-    };
+    teamDecisionQuality: Record<
+      Team,
+      {
+        name: string;
+        quality: number;
+        total: number;
+      }
+    >;
   };
 }
 

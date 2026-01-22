@@ -1,7 +1,7 @@
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Eye, EyeOff, Maximize2, BarChart3, Play, Flag, MessageSquare } from 'lucide-react';
-import { useState, useMemo, useRef, useCallback } from 'react';
+import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { getParsedDemo } from '@/lib/api';
 import { useReplayState } from '@/hooks/useReplayState';
 import { useAnalysis } from '@/hooks/useAnalysis';
@@ -60,6 +60,11 @@ export function DemoPage() {
   const [showReviewPanel, setShowReviewPanel] = useState(false);
   const [showFlagCreator, setShowFlagCreator] = useState(false);
   const canvasRef = useRef<ReplayCanvasHandle>(null);
+
+  // Scroll to top when page loads
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [id]);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['demo', id, 'parsed'],
@@ -404,6 +409,8 @@ export function DemoPage() {
   );
 }
 
+type AnalysisTab = 'overview' | 'players' | 'economy' | 'combat' | 'maps' | 'rounds';
+
 interface AnalysisViewProps {
   demoId: string | undefined;
   analysis: ReturnType<typeof useAnalysis>['data'];
@@ -414,7 +421,17 @@ interface AnalysisViewProps {
   parsedRounds?: { roundNumber: number; winner: 'CT' | 'T'; winReason: string }[];
 }
 
+const ANALYSIS_TABS: { id: AnalysisTab; label: string; icon: React.ReactNode }[] = [
+  { id: 'overview', label: 'Overview', icon: <BarChart3 className="h-4 w-4" /> },
+  { id: 'players', label: 'Players', icon: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a8.5 8.5 0 0 1 13 0"/></svg> },
+  { id: 'economy', label: 'Economy', icon: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg> },
+  { id: 'combat', label: 'Combat', icon: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m2 22 10-10M16 8l-1.5 1.5M22 2 12 12M22 2l-4.5 4.5M22 2l-10 10"/><path d="m2 22 4-4"/></svg> },
+  { id: 'maps', label: 'Maps', icon: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg> },
+  { id: 'rounds', label: 'Rounds', icon: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> },
+];
+
 function AnalysisView({ demoId, analysis, isLoading, mapName, ctTeamName, tTeamName, parsedRounds }: AnalysisViewProps) {
+  const [activeTab, setActiveTab] = useState<AnalysisTab>('overview');
   const mapConfig = getMapConfig(mapName);
 
   // Tactical analysis hooks
@@ -427,7 +444,6 @@ function AnalysisView({ demoId, analysis, isLoading, mapName, ctTeamName, tTeamN
     if (!analysis) return [];
 
     return analysis.roundEconomies.map((economy) => {
-      // Get winner from parsed rounds data
       const parsedRound = parsedRounds?.find((r) => r.roundNumber === economy.roundNumber);
 
       return {
@@ -461,18 +477,250 @@ function AnalysisView({ demoId, analysis, isLoading, mapName, ctTeamName, tTeamN
     );
   }
 
-  return (
-    <div className="space-y-8">
-      {/* Match Summary */}
-      <MatchSummary
-        summary={analysis.matchSummary}
-        teamStats={analysis.teamStats}
-        players={analysis.playerStats}
-        ctTeamName={ctTeamName}
-        tTeamName={tTeamName}
-      />
+  const ctPlayers = analysis.playerStats.filter(p => p.startTeam === 'CT');
+  const tPlayers = analysis.playerStats.filter(p => p.startTeam === 'T');
 
-      {/* Player Stats */}
+  return (
+    <div className="space-y-6">
+      {/* Compact Hero Banner */}
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-card via-card to-card/80">
+        {/* Background decoration */}
+        <div className="absolute inset-0 opacity-30">
+          <div className="absolute top-0 left-0 w-1/3 h-full bg-gradient-to-r from-ct/20 to-transparent" />
+          <div className="absolute top-0 right-0 w-1/3 h-full bg-gradient-to-l from-t/20 to-transparent" />
+        </div>
+
+        <div className="relative px-8 py-6">
+          <div className="flex items-center justify-between">
+            {/* CT Side */}
+            <div className="flex items-center gap-6">
+              <div className="text-right">
+                <div className="text-xs font-medium text-ct/80 uppercase tracking-wider mb-1">
+                  {ctTeamName || 'Team 1'}
+                </div>
+                <div className="text-5xl font-bold text-ct tabular-nums">
+                  {analysis.matchSummary.finalScoreCT}
+                </div>
+              </div>
+              <div className="hidden sm:flex flex-col gap-1 text-right">
+                <StatPill label="Kills" value={ctPlayers.reduce((s, p) => s + p.kills, 0)} color="ct" />
+                <StatPill label="ADR" value={Math.round(ctPlayers.reduce((s, p) => s + p.adr, 0) / ctPlayers.length)} color="ct" />
+              </div>
+            </div>
+
+            {/* Center - Match Info */}
+            <div className="flex flex-col items-center gap-1">
+              <div className="text-xs font-medium text-muted-foreground uppercase tracking-widest">
+                {getMapDisplayName(mapName)}
+              </div>
+              <div className="flex items-center gap-3 text-muted-foreground">
+                <span className="text-2xl font-light">vs</span>
+              </div>
+              <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                <span>{analysis.matchSummary.totalRounds} rounds</span>
+                <span className="w-1 h-1 rounded-full bg-border" />
+                <span>{formatMatchDuration(analysis.matchSummary.duration)}</span>
+              </div>
+              {/* MVP Badge */}
+              {analysis.matchSummary.mvp && (
+                <div className="flex items-center gap-2 px-3 py-1 mt-1 rounded-full bg-amber-500/10 border border-amber-500/20">
+                  <span className="text-amber-400 text-sm">★</span>
+                  <span className="text-xs font-medium text-amber-400/90">MVP: {analysis.matchSummary.mvp.name}</span>
+                </div>
+              )}
+            </div>
+
+            {/* T Side */}
+            <div className="flex items-center gap-6">
+              <div className="hidden sm:flex flex-col gap-1 text-left">
+                <StatPill label="Kills" value={tPlayers.reduce((s, p) => s + p.kills, 0)} color="t" />
+                <StatPill label="ADR" value={Math.round(tPlayers.reduce((s, p) => s + p.adr, 0) / tPlayers.length)} color="t" />
+              </div>
+              <div className="text-left">
+                <div className="text-xs font-medium text-t/80 uppercase tracking-wider mb-1">
+                  {tTeamName || 'Team 2'}
+                </div>
+                <div className="text-5xl font-bold text-t tabular-nums">
+                  {analysis.matchSummary.finalScoreT}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Tab Navigation */}
+      <div className="sticky top-[152px] z-30 -mx-4 px-4 py-3 bg-background border-b border-border">
+        <nav className="flex gap-1 overflow-x-auto scrollbar-none">
+          {ANALYSIS_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`
+                flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap
+                transition-all duration-200
+                ${activeTab === tab.id
+                  ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/25'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
+                }
+              `}
+            >
+              {tab.icon}
+              {tab.label}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {/* Tab Content */}
+      <div className="min-h-[500px]">
+        {activeTab === 'overview' && (
+          <OverviewTab
+            analysis={analysis}
+            ctTeamName={ctTeamName}
+            tTeamName={tTeamName}
+          />
+        )}
+
+        {activeTab === 'players' && (
+          <PlayersTab
+            analysis={analysis}
+            ctTeamName={ctTeamName}
+            tTeamName={tTeamName}
+          />
+        )}
+
+        {activeTab === 'economy' && (
+          <EconomyTab
+            analysis={analysis}
+            ctTeamName={ctTeamName}
+            tTeamName={tTeamName}
+          />
+        )}
+
+        {activeTab === 'combat' && (
+          <CombatTab
+            analysis={analysis}
+            ctTeamName={ctTeamName}
+            tTeamName={tTeamName}
+          />
+        )}
+
+        {activeTab === 'maps' && mapConfig && (
+          <MapsTab
+            analysis={analysis}
+            mapConfig={mapConfig}
+          />
+        )}
+
+        {activeTab === 'rounds' && (
+          <RoundsTab
+            roundsData={roundsData}
+            mapConfig={mapConfig}
+            patterns={patterns}
+            patternsLoading={patternsLoading}
+            roles={roles}
+            rolesLoading={rolesLoading}
+            decisions={decisions}
+            decisionsLoading={decisionsLoading}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Helper Components
+
+function StatPill({ label, value, color }: { label: string; value: number; color: 'ct' | 't' }) {
+  const colorClass = color === 'ct' ? 'text-ct/70 bg-ct/10' : 'text-t/70 bg-t/10';
+  return (
+    <div className={`flex items-center gap-2 px-2 py-0.5 rounded text-xs ${colorClass}`}>
+      <span className="opacity-70">{label}</span>
+      <span className="font-semibold">{value}</span>
+    </div>
+  );
+}
+
+function formatMatchDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.round(seconds % 60);
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+// Tab Content Components
+
+function OverviewTab({ analysis, ctTeamName, tTeamName }: {
+  analysis: NonNullable<ReturnType<typeof useAnalysis>['data']>;
+  ctTeamName?: string;
+  tTeamName?: string;
+}) {
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* Team Comparison */}
+      <div className="card-premium p-6">
+        <h3 className="text-sm font-semibold text-foreground mb-6 flex items-center gap-2">
+          <BarChart3 className="h-4 w-4 text-primary" />
+          Team Comparison
+        </h3>
+        <MatchSummary
+          summary={analysis.matchSummary}
+          teamStats={analysis.teamStats}
+          players={analysis.playerStats}
+          ctTeamName={ctTeamName}
+          tTeamName={tTeamName}
+        />
+      </div>
+
+      {/* Quick Stats Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <QuickStatCard
+          label="Total Kills"
+          value={analysis.playerStats.reduce((s, p) => s + p.kills, 0)}
+          icon={<svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>}
+        />
+        <QuickStatCard
+          label="Headshot %"
+          value={`${Math.round((analysis.playerStats.reduce((s, p) => s + p.headshots, 0) / Math.max(1, analysis.playerStats.reduce((s, p) => s + p.kills, 0))) * 100)}%`}
+          icon={<svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>}
+        />
+        <QuickStatCard
+          label="Utility Used"
+          value={Object.values(analysis.utilityStats).reduce((s, u) => s + u.flashesThrown + u.smokesThrown + u.heGrenadesThrown + u.molliesThrown, 0)}
+          icon={<svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 0 0 20"/></svg>}
+        />
+        <QuickStatCard
+          label="Bomb Plants"
+          value={(analysis.siteStats.A?.plants || 0) + (analysis.siteStats.B?.plants || 0)}
+          icon={<svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>}
+        />
+      </div>
+    </div>
+  );
+}
+
+function QuickStatCard({ label, value, icon }: { label: string; value: string | number; icon: React.ReactNode }) {
+  return (
+    <div className="card-premium p-4 flex items-center gap-4">
+      <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
+        {icon}
+      </div>
+      <div>
+        <div className="text-2xl font-bold text-foreground">{value}</div>
+        <div className="text-xs text-muted-foreground">{label}</div>
+      </div>
+    </div>
+  );
+}
+
+function PlayersTab({ analysis, ctTeamName, tTeamName }: {
+  analysis: NonNullable<ReturnType<typeof useAnalysis>['data']>;
+  ctTeamName?: string;
+  tTeamName?: string;
+}) {
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* Player Stats Tables */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* CT Team */}
         <div className="card-premium p-6">
@@ -495,6 +743,36 @@ function AnalysisView({ demoId, analysis, isLoading, mapName, ctTeamName, tTeamN
         </div>
       </div>
 
+      {/* Opening Duels & Clutches */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="card-premium p-6">
+          <OpeningDuelsPanel
+            openingDuels={analysis.openingDuels}
+            players={analysis.playerStats}
+            ctTeamName={ctTeamName}
+            tTeamName={tTeamName}
+          />
+        </div>
+
+        <div className="card-premium p-6">
+          <ClutchFinderPanel
+            players={analysis.playerStats}
+            ctTeamName={ctTeamName}
+            tTeamName={tTeamName}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EconomyTab({ analysis, ctTeamName, tTeamName }: {
+  analysis: NonNullable<ReturnType<typeof useAnalysis>['data']>;
+  ctTeamName?: string;
+  tTeamName?: string;
+}) {
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
       {/* Economy Graph */}
       <div className="card-premium p-6">
         <EconomyGraph
@@ -521,10 +799,19 @@ function AnalysisView({ demoId, analysis, isLoading, mapName, ctTeamName, tTeamN
           tTeamName={tTeamName}
         />
       </div>
+    </div>
+  );
+}
 
-      {/* Utility & Flash Effectiveness Row */}
+function CombatTab({ analysis, ctTeamName, tTeamName }: {
+  analysis: NonNullable<ReturnType<typeof useAnalysis>['data']>;
+  ctTeamName?: string;
+  tTeamName?: string;
+}) {
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* Utility & Flash Effectiveness */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Utility Stats */}
         <div className="card-premium p-6">
           <UtilityStatsPanel
             utilityStats={analysis.utilityStats}
@@ -532,7 +819,6 @@ function AnalysisView({ demoId, analysis, isLoading, mapName, ctTeamName, tTeamN
           />
         </div>
 
-        {/* Flash Effectiveness */}
         <div className="card-premium p-6">
           <FlashEffectivenessPanel
             grenadePositions={analysis.grenadePositions}
@@ -544,127 +830,150 @@ function AnalysisView({ demoId, analysis, isLoading, mapName, ctTeamName, tTeamN
         </div>
       </div>
 
-      {/* Opening Duels & Clutch Performance Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="card-premium p-6">
-          <OpeningDuelsPanel
-            openingDuels={analysis.openingDuels}
-            players={analysis.playerStats}
-            ctTeamName={ctTeamName}
-            tTeamName={tTeamName}
-          />
-        </div>
-
-        <div className="card-premium p-6">
-          <ClutchFinderPanel
-            players={analysis.playerStats}
-            ctTeamName={ctTeamName}
-            tTeamName={tTeamName}
-          />
-        </div>
-      </div>
-
       {/* Site Stats */}
       <div className="card-premium p-6">
         <SiteStatsPanel siteStats={analysis.siteStats} />
       </div>
+    </div>
+  );
+}
 
+function MapsTab({ analysis, mapConfig }: {
+  analysis: NonNullable<ReturnType<typeof useAnalysis>['data']>;
+  mapConfig: NonNullable<ReturnType<typeof getMapConfig>>;
+}) {
+  const [selectedMap, setSelectedMap] = useState<'kills' | 'smoke' | 'grenades' | 'territory'>('kills');
+
+  const maps = [
+    { id: 'kills' as const, label: 'Kill Zones', description: 'Where deaths occur' },
+    { id: 'smoke' as const, label: 'Smoke Coverage', description: 'Smoke grenade positions' },
+    { id: 'grenades' as const, label: 'Utility Usage', description: 'All grenade types' },
+    { id: 'territory' as const, label: 'Territory Control', description: 'Combat zones by team' },
+  ];
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* Map Type Selector */}
+      <div className="flex gap-2 overflow-x-auto pb-2">
+        {maps.map((map) => (
+          <button
+            key={map.id}
+            onClick={() => setSelectedMap(map.id)}
+            className={`
+              flex-shrink-0 px-4 py-3 rounded-xl border text-left transition-all duration-200
+              ${selectedMap === map.id
+                ? 'border-primary bg-primary/10 text-foreground'
+                : 'border-border bg-card hover:border-border-bright text-muted-foreground hover:text-foreground'
+              }
+            `}
+          >
+            <div className="text-sm font-medium">{map.label}</div>
+            <div className="text-xs opacity-70">{map.description}</div>
+          </button>
+        ))}
+      </div>
+
+      {/* Selected Map */}
+      <div className="card-premium p-6">
+        <div className="max-w-[600px] mx-auto">
+          {selectedMap === 'kills' && (
+            <KillHeatmap
+              positions={analysis.killPositions}
+              mapConfig={mapConfig}
+              width={600}
+              height={600}
+            />
+          )}
+          {selectedMap === 'smoke' && (
+            <SmokeCoverageMap
+              positions={analysis.grenadePositions}
+              mapConfig={mapConfig}
+              width={600}
+              height={600}
+            />
+          )}
+          {selectedMap === 'grenades' && (
+            <GrenadeHeatmap
+              positions={analysis.grenadePositions}
+              mapConfig={mapConfig}
+              width={600}
+              height={600}
+            />
+          )}
+          {selectedMap === 'territory' && (
+            <KillBasedTerritoryControl
+              killPositions={analysis.killPositions}
+              mapConfig={mapConfig}
+              width={600}
+              height={600}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RoundsTab({ roundsData, mapConfig, patterns, patternsLoading, roles, rolesLoading, decisions, decisionsLoading }: {
+  roundsData: {
+    roundNumber: number;
+    economy: NonNullable<ReturnType<typeof useAnalysis>['data']>['roundEconomies'][0];
+    kills: NonNullable<ReturnType<typeof useAnalysis>['data']>['killPositions'];
+    winner?: 'CT' | 'T';
+  }[];
+  mapConfig: ReturnType<typeof getMapConfig>;
+  patterns: ReturnType<typeof usePatterns>['data'];
+  patternsLoading: boolean;
+  roles: ReturnType<typeof useRoles>['data'];
+  rolesLoading: boolean;
+  decisions: ReturnType<typeof useDecisions>['data'];
+  decisionsLoading: boolean;
+}) {
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
       {/* Tactical Analysis Section */}
       <div className="space-y-6">
-        <h2 className="text-lg font-semibold text-foreground border-b border-border pb-2">
+        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+          <svg className="h-4 w-4 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+          </svg>
           Tactical Analysis
-        </h2>
+        </h3>
 
         {/* Tactical Patterns */}
         <div className="card-premium p-6">
           {patternsLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="text-sm text-muted-foreground">Loading patterns...</div>
-            </div>
+            <LoadingPlaceholder text="Loading patterns..." />
           ) : patterns ? (
             <PatternLibraryPanel patterns={patterns} />
           ) : (
-            <div className="text-center py-8 text-muted-foreground">
-              Pattern analysis not available
-            </div>
+            <EmptyPlaceholder text="Pattern analysis not available" />
           )}
         </div>
 
         {/* Role & Spacing Diagnostics */}
         <div className="card-premium p-6">
           {rolesLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="text-sm text-muted-foreground">Loading role analysis...</div>
-            </div>
+            <LoadingPlaceholder text="Loading role analysis..." />
           ) : roles ? (
             <RoleDiagnosticsPanel roles={roles} />
           ) : (
-            <div className="text-center py-8 text-muted-foreground">
-              Role analysis not available
-            </div>
+            <EmptyPlaceholder text="Role analysis not available" />
           )}
         </div>
 
         {/* Mid-Round Decision Review */}
         <div className="card-premium p-6">
           {decisionsLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="text-sm text-muted-foreground">Loading decision analysis...</div>
-            </div>
+            <LoadingPlaceholder text="Loading decision analysis..." />
           ) : decisions ? (
             <DecisionReviewPanel decisions={decisions} />
           ) : (
-            <div className="text-center py-8 text-muted-foreground">
-              Decision analysis not available
-            </div>
+            <EmptyPlaceholder text="Decision analysis not available" />
           )}
         </div>
       </div>
-
-      {/* Heatmaps Row */}
-      {mapConfig && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Kill Heatmap */}
-          <div className="card-premium p-6">
-            <KillHeatmap
-              positions={analysis.killPositions}
-              mapConfig={mapConfig}
-              width={500}
-              height={500}
-            />
-          </div>
-
-          {/* Smoke Coverage Map */}
-          <div className="card-premium p-6">
-            <SmokeCoverageMap
-              positions={analysis.grenadePositions}
-              mapConfig={mapConfig}
-              width={500}
-              height={500}
-            />
-          </div>
-
-          {/* Grenade Heatmap */}
-          <div className="card-premium p-6">
-            <GrenadeHeatmap
-              positions={analysis.grenadePositions}
-              mapConfig={mapConfig}
-              width={500}
-              height={500}
-            />
-          </div>
-
-          {/* Combat Zones (Territory Control) */}
-          <div className="card-premium p-6">
-            <KillBasedTerritoryControl
-              killPositions={analysis.killPositions}
-              mapConfig={mapConfig}
-              width={500}
-              height={500}
-            />
-          </div>
-        </div>
-      )}
 
       {/* Round Comparison */}
       {roundsData.length > 0 && mapConfig && (
@@ -672,6 +981,25 @@ function AnalysisView({ demoId, analysis, isLoading, mapName, ctTeamName, tTeamN
           <RoundComparison rounds={roundsData} mapConfig={mapConfig} />
         </div>
       )}
+    </div>
+  );
+}
+
+function LoadingPlaceholder({ text }: { text: string }) {
+  return (
+    <div className="flex items-center justify-center py-12">
+      <div className="flex items-center gap-3 text-sm text-muted-foreground">
+        <div className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+        {text}
+      </div>
+    </div>
+  );
+}
+
+function EmptyPlaceholder({ text }: { text: string }) {
+  return (
+    <div className="text-center py-12 text-muted-foreground text-sm">
+      {text}
     </div>
   );
 }

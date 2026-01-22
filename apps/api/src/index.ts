@@ -18,8 +18,12 @@ async function main() {
   });
 
   // Register plugins
+  const corsOrigin =
+    process.env.CORS_ORIGIN?.split(',').map((origin) => origin.trim()).filter(Boolean) ??
+    ['http://localhost:5173', 'http://localhost:3000'];
+
   await app.register(cors, {
-    origin: ['http://localhost:5173', 'http://localhost:3000'],
+    origin: corsOrigin,
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
   });
 

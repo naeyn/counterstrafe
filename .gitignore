@@ -30,13 +30,21 @@ pnpm-debug.log*
 # Data
 apps/api/data/demos/*
 !apps/api/data/demos/.gitkeep
+data/
 
 # Database
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
+
+# Build artifacts
+*.tsbuildinfo
+dist-node/
 
 # Testing
 coverage/
 
 # Misc
 .turbo/
+.claude/

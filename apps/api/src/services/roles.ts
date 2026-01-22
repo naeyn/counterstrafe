@@ -12,6 +12,7 @@ import type {
   PlayerRoleSummary,
   TeamRoleAnalysis,
   KillEvent,
+  GameEvent,
 } from '@counterstrafe/shared';
 import {
   getMapZones,
@@ -24,11 +25,12 @@ import {
 import type { MapZone } from '@counterstrafe/shared';
 
 // Constants for role detection
-const TICK_RATE = 64;
+const DEFAULT_TICK_RATE = 64;
 const LURK_DISTANCE_THRESHOLD = 800; // Game units - lowered for better detection
-const EARLY_ROUND_TICKS = 15 * TICK_RATE; // First 15 seconds (more time to reach site)
+const EARLY_PHASE_RATIO = 0.3;
+const LATE_PHASE_RATIO = 0.3;
 const OVER_STACK_THRESHOLD = 3; // Players in same zone
-const TRADE_WINDOW_TICKS = 5 * TICK_RATE; // 5 seconds for trade
+const TRADE_WINDOW_SECONDS = 5;
 const ANCHOR_TIME_THRESHOLD = 3; // Lowered from 5 for better anchor detection
 
 /**
@@ -36,16 +38,18 @@ const ANCHOR_TIME_THRESHOLD = 3; // Lowered from 5 for better anchor detection
  */
 export function analyzeRoles(parsed: ParsedDemo, demoId: string): RoleAnalysis {
   const zones = getMapZones(parsed.metadata.mapName);
+  const tickRate = parsed.metadata.tickRate || DEFAULT_TICK_RATE;
+  const tradeWindowTicks = TRADE_WINDOW_SECONDS * tickRate;
 
   console.log(`[ROLES] Map: ${parsed.metadata.mapName}, Zones loaded: ${zones ? zones.length : 'null'}`);
 
   const roundRoles: RoundRoleData[] = parsed.rounds.map((round) => ({
     roundNumber: round.roundNumber,
     roles: assignRoles(round, zones, parsed),
-    spacingMetrics: calculateSpacing(round, zones, parsed),
+    spacingMetrics: calculateSpacing(round, zones, parsed, tradeWindowTicks),
   }));
 
-  const playerRoleSummary = aggregatePlayerRoles(roundRoles, parsed);
+  const playerRoleSummary = aggregatePlayerRoles(roundRoles, parsed, tickRate);
   const teamAnalysis = calculateTeamAnalysis(roundRoles, playerRoleSummary, parsed);
 
   return {
@@ -67,17 +71,8 @@ function assignRoles(
 ): RoundRole[] {
   const roles: RoundRole[] = [];
 
-  // Track first contact/entry
-  const firstKill = round.events.find((e) => e.data.type === 'kill');
-  const firstContactPlayer = firstKill
-    ? (firstKill.data as KillEvent).attacker
-    : null;
-  const firstDeathPlayer = firstKill
-    ? (firstKill.data as KillEvent).victim
-    : null;
-
-  // Determine which team is attacking
-  const attackingSide: Team = round.roundNumber <= 12 ? 'T' : 'CT';
+  const tickRate = parsed.metadata.tickRate || DEFAULT_TICK_RATE;
+  const tradeWindowTicks = TRADE_WINDOW_SECONDS * tickRate;
 
   // Analyze each player
   for (const player of parsed.players) {
@@ -100,17 +95,12 @@ function assignRoles(
       round,
       zones,
       parsed,
-      firstContactPlayer,
-      firstDeathPlayer,
-      attackingSide
+      roundTeam,
+      tickRate,
+      tradeWindowTicks
     );
 
-    const { role, confidence } = determineRole(
-      player.steamId,
-      roundTeam,
-      evidence,
-      attackingSide
-    );
+    const { role, confidence } = determineRole(roundTeam, evidence);
 
     roles.push({
       roundNumber: round.roundNumber,
@@ -134,38 +124,61 @@ function buildRoleEvidence(
   round: ParsedRound,
   zones: MapZone[] | null,
   parsed: ParsedDemo,
-  firstContactPlayer: string | null,
-  firstDeathPlayer: string | null,
-  _attackingSide: Team
+  roundTeam: Team,
+  tickRate: number,
+  tradeWindowTicks: number
 ): RoleEvidence {
   const evidence: RoleEvidence = {};
 
+  const activeTicks = round.ticks.filter(
+    (t) => t.tick >= round.freezeTimeEndTick
+  );
+  const ticks = activeTicks.length > 0 ? activeTicks : round.ticks;
+  const earlyPhaseEnd = Math.max(1, Math.floor(ticks.length * EARLY_PHASE_RATIO));
+  const latePhaseStart = Math.max(
+    0,
+    Math.floor(ticks.length * (1 - LATE_PHASE_RATIO))
+  );
+  evidence.totalPhaseTicks = ticks.length;
+  evidence.earlyPhaseTicks = earlyPhaseEnd;
+  evidence.latePhaseTicks = Math.max(1, ticks.length - latePhaseStart);
+
   // Entry/First contact indicators
-  evidence.firstContact = firstContactPlayer === steamId;
-  evidence.firstDeath = firstDeathPlayer === steamId;
+  const contactEvents = round.events.filter(
+    (e) => e.data.type === 'kill' || e.data.type === 'player_hurt'
+  );
+  const firstContactEvent = contactEvents.reduce<GameEvent | null>((earliest, e) => {
+    if (!earliest || e.tick < earliest.tick) return e;
+    return earliest;
+  }, null);
+  const firstKillEvent = round.events.find((e) => e.data.type === 'kill') ?? null;
+
+  evidence.firstContact =
+    firstContactEvent?.data &&
+    (firstContactEvent.data as any).attacker === steamId;
+  evidence.firstDeath =
+    firstKillEvent?.data &&
+    (firstKillEvent.data as KillEvent).victim === steamId;
 
   // Check if first kill in round
   const kills = round.events.filter((e) => e.data.type === 'kill');
   const firstKill = kills.find(
     (k) => (k.data as KillEvent).attacker === steamId
   );
-  evidence.firstKill = firstKill === kills[0];
+  evidence.firstKill = kills.length > 0 && firstKill === kills[0];
 
   // Calculate average distance from teammates
   let totalDistanceFromTeam = 0;
   let distanceCount = 0;
   let isolatedTicks = 0;
+  let isolatedTicksEarly = 0;
+  let isolatedTicksLate = 0;
 
   const player = parsed.players.find((p) => p.steamId === steamId);
   if (!player) return evidence;
 
-  const earlyTicksCount = Math.min(
-    round.ticks.length,
-    Math.floor(EARLY_ROUND_TICKS / 8) // Tick sampling is every 8 ticks
-  );
-
-  for (let i = 0; i < earlyTicksCount; i++) {
-    const tick = round.ticks[i];
+  for (let i = 0; i < ticks.length; i++) {
+    const tick = ticks[i];
     const playerState = tick.players.find((p) => p.steamId === steamId);
     if (!playerState || !playerState.isAlive) continue;
 
@@ -188,12 +201,20 @@ function buildRoleEvidence(
     // Check if isolated
     if (isPlayerIsolated(playerState, tick, LURK_DISTANCE_THRESHOLD)) {
       isolatedTicks++;
+      if (i < earlyPhaseEnd) {
+        isolatedTicksEarly++;
+      }
+      if (i >= latePhaseStart) {
+        isolatedTicksLate++;
+      }
     }
   }
 
   evidence.avgDistanceFromTeam =
     distanceCount > 0 ? totalDistanceFromTeam / distanceCount : 0;
   evidence.isolatedTime = isolatedTicks;
+  evidence.isolatedTimeEarly = isolatedTicksEarly;
+  evidence.isolatedTimeLate = isolatedTicksLate;
 
   // Calculate time in site zone (for anchor detection)
   if (zones) {
@@ -201,9 +222,13 @@ function buildRoleEvidence(
       getZonesByType('b_site', zones)
     );
     let timeInSiteZone = 0;
+    let timeInSiteZoneEarly = 0;
+    let timeInSiteZoneLate = 0;
+    let earliestPlayerSiteTick: number | null = null;
+    let earliestTeamSiteTick: number | null = null;
 
-    for (let i = 0; i < earlyTicksCount; i++) {
-      const tick = round.ticks[i];
+    for (let i = 0; i < ticks.length; i++) {
+      const tick = ticks[i];
       const playerState = tick.players.find((p) => p.steamId === steamId);
       if (!playerState || !playerState.isAlive) continue;
 
@@ -212,6 +237,15 @@ function buildRoleEvidence(
       );
       if (inSite) {
         timeInSiteZone++;
+        if (earliestPlayerSiteTick === null) {
+          earliestPlayerSiteTick = tick.tick;
+        }
+        if (i < earlyPhaseEnd) {
+          timeInSiteZoneEarly++;
+        }
+        if (i >= latePhaseStart) {
+          timeInSiteZoneLate++;
+        }
         if (!evidence.siteZoneId) {
           const zone = siteZones.find((z) =>
             isPointInZone(
@@ -222,25 +256,57 @@ function buildRoleEvidence(
           evidence.siteZoneId = zone?.id;
         }
       }
+
+      if (earliestTeamSiteTick === null) {
+        const teammateInSite = tick.players.some(
+          (p) =>
+            p.team === roundTeam &&
+            p.isAlive &&
+            siteZones.some((z) =>
+              isPointInZone({ x: p.position.x, y: p.position.y }, z)
+            )
+        );
+        if (teammateInSite) {
+          earliestTeamSiteTick = tick.tick;
+        }
+      }
     }
 
     evidence.timeInSiteZone = timeInSiteZone;
+    evidence.timeInSiteZoneEarly = timeInSiteZoneEarly;
+    evidence.timeInSiteZoneLate = timeInSiteZoneLate;
+    evidence.firstIntoSite =
+      earliestPlayerSiteTick !== null &&
+      earliestTeamSiteTick !== null &&
+      earliestPlayerSiteTick === earliestTeamSiteTick;
   }
 
   // Count trades and utility
-  evidence.tradeAttempts = countTradeAttempts(steamId, round, parsed);
+  const tradeStats = countTradeStats(steamId, round, roundTeam, tradeWindowTicks);
+  evidence.tradeAttempts = tradeStats.attempts;
+  evidence.successfulTrades = tradeStats.successes;
   evidence.utilityUsed = countUtilityUsed(steamId, round);
+  evidence.flashAssists = countFlashAssists(steamId, round);
+
+  // Entry attempts
+  evidence.entryAttempts =
+    (evidence.firstContact ? 1 : 0) +
+    (evidence.firstKill ? 1 : 0) +
+    (evidence.firstDeath ? 1 : 0);
 
   // Check for AWP
-  const firstTick = round.ticks[0];
-  if (firstTick) {
-    const playerState = firstTick.players.find((p) => p.steamId === steamId);
-    if (playerState) {
-      evidence.hasAwp =
-        playerState.weapon === 'awp' ||
-        (playerState.inventory?.includes('awp') ?? false);
-    }
-  }
+  evidence.hasAwp = hasAwpInRound(steamId, ticks);
+  evidence.awpKills = countWeaponKills(steamId, round, 'awp');
+
+  // Phase-aware kill impact
+  evidence.earlyRoundKills = countRoundKills(steamId, round, ticks, 0, earlyPhaseEnd);
+  evidence.lateRoundKills = countRoundKills(
+    steamId,
+    round,
+    ticks,
+    latePhaseStart,
+    ticks.length
+  );
 
   return evidence;
 }
@@ -248,38 +314,40 @@ function buildRoleEvidence(
 /**
  * Count trade attempts by a player
  */
-function countTradeAttempts(
+function countTradeStats(
   steamId: string,
   round: ParsedRound,
-  parsed: ParsedDemo
-): number {
-  let trades = 0;
+  team: Team,
+  tradeWindowTicks: number
+): { attempts: number; successes: number } {
+  let attempts = 0;
+  let successes = 0;
   const kills = round.events.filter((e) => e.data.type === 'kill');
-
-  const player = parsed.players.find((p) => p.steamId === steamId);
-  if (!player) return 0;
 
   for (let i = 0; i < kills.length; i++) {
     const death = kills[i];
     const victim = (death.data as KillEvent).victim;
+    const victimState = round.ticks
+      .find((t) => t.tick >= death.tick - 8 && t.tick <= death.tick + 8)
+      ?.players.find((p) => p.steamId === victim);
 
-    // Check if victim was teammate
-    const victimPlayer = parsed.players.find((p) => p.steamId === victim);
-    if (!victimPlayer || victimPlayer.team !== player.team) continue;
+    // Check if victim was teammate (use round team state)
+    if (!victimState || victimState.team !== team) continue;
 
     // Check if this player got a kill within trade window
+    attempts++;
     for (let j = i + 1; j < kills.length; j++) {
       const nextKill = kills[j];
-      if (nextKill.tick - death.tick > TRADE_WINDOW_TICKS) break;
+      if (nextKill.tick - death.tick > tradeWindowTicks) break;
 
       if ((nextKill.data as KillEvent).attacker === steamId) {
-        trades++;
+        successes++;
         break;
       }
     }
   }
 
-  return trades;
+  return { attempts, successes };
 }
 
 /**
@@ -293,65 +361,154 @@ function countUtilityUsed(steamId: string, round: ParsedRound): number {
   ).length;
 }
 
+function countFlashAssists(steamId: string, round: ParsedRound): number {
+  return round.events.filter(
+    (e) =>
+      e.data.type === 'kill' &&
+      (e.data as KillEvent).assister === steamId &&
+      (e.data as KillEvent).assistedFlash
+  ).length;
+}
+
+function hasAwpInRound(steamId: string, ticks: ParsedRound['ticks']): boolean {
+  for (const tick of ticks) {
+    const playerState = tick.players.find((p) => p.steamId === steamId);
+    if (!playerState) continue;
+    if (playerState.weapon === 'awp') return true;
+    if (playerState.inventory?.includes('awp')) return true;
+  }
+  return false;
+}
+
+function countWeaponKills(
+  steamId: string,
+  round: ParsedRound,
+  weapon: string
+): number {
+  return round.events.filter(
+    (e) =>
+      e.data.type === 'kill' &&
+      (e.data as KillEvent).attacker === steamId &&
+      (e.data as KillEvent).weapon === weapon
+  ).length;
+}
+
+function countRoundKills(
+  steamId: string,
+  round: ParsedRound,
+  ticks: ParsedRound['ticks'],
+  startIndex: number,
+  endIndex: number
+): number {
+  if (ticks.length === 0) return 0;
+  const startTick = ticks[Math.max(0, startIndex)]?.tick ?? round.startTick;
+  const endTick = ticks[Math.min(endIndex, ticks.length - 1)]?.tick ?? round.endTick;
+  return round.events.filter(
+    (e) =>
+      e.data.type === 'kill' &&
+      (e.data as KillEvent).attacker === steamId &&
+      e.tick >= startTick &&
+      e.tick <= endTick
+  ).length;
+}
+
 /**
  * Determine player role based on evidence
  */
 function determineRole(
-  steamId: string,
   team: Team,
-  evidence: RoleEvidence,
-  attackingSide: Team
+  evidence: RoleEvidence
 ): { role: PlayerRole; confidence: number } {
-  const isAttacking = team === attackingSide;
+  const isAttacking = team === 'T';
+  const totalTicks = Math.max(1, evidence.totalPhaseTicks ?? 1);
+  const earlyTicks = Math.max(1, evidence.earlyPhaseTicks ?? 1);
+  const lateTicks = Math.max(1, evidence.latePhaseTicks ?? 1);
+  const isolatedRatio = (evidence.isolatedTime ?? 0) / totalTicks;
+  const earlyIsolatedRatio = (evidence.isolatedTimeEarly ?? 0) / earlyTicks;
+  const lateIsolatedRatio = (evidence.isolatedTimeLate ?? 0) / lateTicks;
+  const timeInSiteRatio = (evidence.timeInSiteZone ?? 0) / totalTicks;
+  const earlySiteRatio = (evidence.timeInSiteZoneEarly ?? 0) / earlyTicks;
+  const lateSiteRatio = (evidence.timeInSiteZoneLate ?? 0) / lateTicks;
+  const tradeAttempts = evidence.tradeAttempts ?? 0;
+  const tradeSuccessRate =
+    tradeAttempts > 0 ? (evidence.successfulTrades ?? 0) / tradeAttempts : 0;
+  const entrySignals =
+    (evidence.firstContact ? 1 : 0) +
+    (evidence.firstKill ? 1 : 0) +
+    (evidence.firstDeath ? 1 : 0) +
+    (evidence.firstIntoSite ? 1 : 0);
 
-  // Debug logging for first few calls
-  if (Math.random() < 0.05) { // Log ~5% of calls to avoid spam
-    console.log(`[ROLES] Player ${steamId.slice(-6)}: team=${team}, attacking=${isAttacking}, ` +
-      `hasAwp=${evidence.hasAwp}, firstContact=${evidence.firstContact}, firstKill=${evidence.firstKill}, ` +
-      `firstDeath=${evidence.firstDeath}, timeInSite=${evidence.timeInSiteZone}, ` +
-      `avgDist=${evidence.avgDistanceFromTeam?.toFixed(0)}, isolated=${evidence.isolatedTime}`);
-  }
+  const scores: Record<PlayerRole, number> = {
+    entry: 0,
+    support: 0,
+    lurk: 0,
+    anchor: 0,
+    awper: 0,
+    igl: 0,
+  };
 
-  // AWPer detection (highest priority if has AWP)
-  if (evidence.hasAwp) {
-    return { role: 'awper', confidence: 0.85 };
-  }
+  const clamp = (value: number, min = 0, max = 1) =>
+    Math.max(min, Math.min(max, value));
+  const normalizedDistance = clamp(
+    (evidence.avgDistanceFromTeam ?? 0) / LURK_DISTANCE_THRESHOLD
+  );
 
-  // Entry detection (for attackers)
+  // AWPer
+  if (evidence.hasAwp) scores.awper += 0.6;
+  if ((evidence.awpKills ?? 0) > 0) scores.awper += 0.3;
+
+  // Entry (attacking)
   if (isAttacking) {
-    if (evidence.firstContact || evidence.firstKill) {
-      return { role: 'entry', confidence: 0.8 };
-    }
-    if (evidence.firstDeath && !evidence.firstKill) {
-      return { role: 'entry', confidence: 0.7 }; // Attempted entry but died
-    }
+    scores.entry += 0.15 * entrySignals;
+    if (evidence.firstContact) scores.entry += 0.25;
+    if (evidence.firstKill) scores.entry += 0.2;
+    if (evidence.firstDeath && !evidence.firstKill) scores.entry += 0.15;
+    if (earlySiteRatio > 0.15) scores.entry += 0.2;
+    if ((evidence.earlyRoundKills ?? 0) > 0) scores.entry += 0.1;
+    if (timeInSiteRatio > 0.2) scores.entry += 0.1;
   }
 
-  // Anchor detection (for defenders)
-  if (!isAttacking && (evidence.timeInSiteZone ?? 0) > ANCHOR_TIME_THRESHOLD) {
-    return { role: 'anchor', confidence: 0.75 };
+  // Support
+  scores.support += clamp((evidence.utilityUsed ?? 0) / 3) * 0.3;
+  scores.support += clamp((evidence.flashAssists ?? 0) / 2) * 0.25;
+  scores.support += clamp(tradeSuccessRate) * 0.3;
+  if (isolatedRatio < 0.12) scores.support += 0.1;
+
+  // Lurk
+  if (isolatedRatio > 0.18) {
+    scores.lurk += normalizedDistance * 0.3;
+    scores.lurk += clamp(isolatedRatio / 0.45) * 0.3;
+    scores.lurk += clamp(lateIsolatedRatio / 0.35) * 0.15;
+    if ((evidence.lateRoundKills ?? 0) > 0) scores.lurk += 0.15;
+    if (timeInSiteRatio > 0.18 || earlySiteRatio > 0.2) scores.lurk *= 0.4;
+    if (!isAttacking) scores.lurk *= 0.6;
   }
 
-  // Lurk detection - player far from team or isolated
-  if (
-    (evidence.avgDistanceFromTeam ?? 0) > LURK_DISTANCE_THRESHOLD ||
-    (evidence.isolatedTime ?? 0) > 3
-  ) {
-    return { role: 'lurk', confidence: 0.7 };
+  // Anchor (defending)
+  if (!isAttacking) {
+    if (timeInSiteRatio > 0.15) scores.anchor += 0.35;
+    if (earlySiteRatio > 0.18) scores.anchor += 0.25;
+    if (lateSiteRatio > 0.12) scores.anchor += 0.15;
+    if (evidence.siteZoneId) scores.anchor += 0.2;
+    if (isolatedRatio < 0.15) scores.anchor += 0.05;
   }
 
-  // Secondary entry detection - high trade attempts means aggressive play
-  if (isAttacking && (evidence.tradeAttempts ?? 0) >= 1) {
-    return { role: 'entry', confidence: 0.6 };
+  // Prefer AWP if strong evidence
+  if (scores.awper >= 0.6) {
+    return { role: 'awper', confidence: clamp(0.7 + scores.awper * 0.2, 0, 0.95) };
   }
 
-  // Support detection - high utility usage indicates support role
-  if ((evidence.utilityUsed ?? 0) >= 2) {
-    return { role: 'support', confidence: 0.65 };
+  const sorted = Object.entries(scores)
+    .sort((a, b) => b[1] - a[1]);
+  const [topRole, topScore] = sorted[0];
+  const secondScore = sorted[1]?.[1] ?? 0;
+
+  if (topScore < 0.2) {
+    return { role: 'support', confidence: 0.35 };
   }
 
-  // Support is the default (but with lower confidence)
-  return { role: 'support', confidence: 0.4 };
+  const confidence = clamp(0.4 + (topScore - secondScore), 0.35, 0.9);
+  return { role: topRole as PlayerRole, confidence };
 }
 
 /**
@@ -360,7 +517,8 @@ function determineRole(
 function calculateSpacing(
   round: ParsedRound,
   zones: MapZone[] | null,
-  parsed: ParsedDemo
+  parsed: ParsedDemo,
+  tradeWindowTicks: number
 ): SpacingMetrics[] {
   const metrics: SpacingMetrics[] = [];
 
@@ -432,7 +590,7 @@ function calculateSpacing(
       if (
         nextKillerPlayer &&
         nextKillerPlayer.team === team &&
-        nextKill.tick - death.tick < TRADE_WINDOW_TICKS
+        nextKill.tick - death.tick < tradeWindowTicks
       ) {
         refragLags.push(nextKill.tick - death.tick);
 
@@ -499,7 +657,8 @@ function calculatePlayerMetrics(
   team: Team,
   rounds: ParsedRound[],
   parsed: ParsedDemo,
-  zones: MapZone[] | null
+  zones: MapZone[] | null,
+  tickRate: number
 ): {
   avgTradeDistance: number;
   avgRefragLag: number;
@@ -508,6 +667,7 @@ function calculatePlayerMetrics(
 } {
   const tradeDistances: number[] = [];
   const refragLags: number[] = [];
+  const tradeWindowTicks = TRADE_WINDOW_SECONDS * tickRate;
   let tradeOpportunities = 0;
   let successfulTrades = 0;
   let roundsWithOverStack = 0;
@@ -528,7 +688,7 @@ function calculatePlayerMetrics(
         // Check if THIS player got the trade
         for (let j = i + 1; j < kills.length; j++) {
           const nextKill = kills[j];
-          if (nextKill.tick - death.tick > TRADE_WINDOW_TICKS) break;
+          if (nextKill.tick - death.tick > tradeWindowTicks) break;
 
           if ((nextKill.data as KillEvent).attacker === steamId) {
             successfulTrades++;
@@ -600,7 +760,7 @@ function calculatePlayerMetrics(
       ? tradeDistances.reduce((a, b) => a + b, 0) / tradeDistances.length
       : 0,
     avgRefragLag: refragLags.length > 0
-      ? (refragLags.reduce((a, b) => a + b, 0) / refragLags.length) / TICK_RATE
+      ? (refragLags.reduce((a, b) => a + b, 0) / refragLags.length) / tickRate
       : 0,
     successfulTradeRate: tradeOpportunities > 0
       ? successfulTrades / tradeOpportunities
@@ -616,7 +776,8 @@ function calculatePlayerMetrics(
  */
 function aggregatePlayerRoles(
   roundRoles: RoundRoleData[],
-  parsed: ParsedDemo
+  parsed: ParsedDemo,
+  tickRate: number
 ): PlayerRoleSummary[] {
   const summaries: PlayerRoleSummary[] = [];
   const zones = getMapZones(parsed.metadata.mapName);
@@ -675,7 +836,8 @@ function aggregatePlayerRoles(
       player.team,
       parsed.rounds,
       parsed,
-      zones
+      zones,
+      tickRate
     );
 
     summaries.push({

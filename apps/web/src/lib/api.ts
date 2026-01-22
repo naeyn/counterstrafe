@@ -12,7 +12,7 @@ import type {
   CreateReviewReplyInput,
 } from '@counterstrafe/shared';
 
-const API_BASE = '/api';
+const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 
 async function fetchApi<T>(
   endpoint: string,
